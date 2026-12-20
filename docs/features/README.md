@@ -28,3 +28,4 @@ One file per feature (moved from CLAUDE.md section 5). Read only the file of the
 - [Review timing](review-timing.md): boxes, lapses, shorter gaps for hard words, early practice rule.
 - [Answer options](answer-options.md): wrong options never share a meaning with the right one; Japanese words are spoken from kana (`sayWord`, `sayText`); typing accepts z/j for dz/dj.
 - [Word card](word-card.md): note for readings that belong to the whole word (`WHOLE_READING`), and the no-break group of the last word and the full stop in sentences (`glossHTML` `grp`).
+- [Episode lines](episode-lines.md): 5-line sessions from a watched episode (hear, say, see); Phase 1 is only the private `user_lines` table, processed on renhome.
