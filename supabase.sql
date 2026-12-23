@@ -71,5 +71,40 @@ create policy "own activity" on public.activity for all to authenticated using (
 drop policy if exists "own settings" on public.user_settings;
 create policy "own settings" on public.user_settings for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- 5. Episode lines (anime lines design, approved 2026-12-20): one row per line Ren captured from an
+--    episode. Private: the line text is never in the public repository or the shared content table.
+--    The phone writes state 'to do'; the anime-lines runner on renhome (angs0003/life-automation,
+--    anime-lines/) splits and tags it and writes 'done', or 'waiting' with a note for Ren.
+create table if not exists public.user_lines (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  lang text not null,
+  id text not null,                  -- made by the phone, unique per user and language
+  show text, episode text,           -- for example "Spy x Family", "S1 E3"
+  minute numeric,                    -- where in the episode, when known
+  speaker text,                      -- chip chosen at capture (Anya, Loid, Yor, Bond, other adult, other child)
+  source text not null default 'capture',  -- capture, youtube, file, subtitle
+  clip_url text,                     -- a lawful clip (YouTube section or a file on renhome), when there is one
+  heard text not null,               -- the text speech recognition wrote (or Ren typed)
+  line text,                         -- sentence string "text|reading|meaning / ..." written by the runner
+  level_tag text,                    -- child, keigo, polite, casual
+  level_note text,
+  casual_markers jsonb,
+  new_words jsonb,
+  missing_meanings jsonb,
+  state text not null default 'to do' check (state in ('to do', 'waiting', 'done')),
+  note text,                         -- why the line waits on Ren
+  box int not null default 0,        -- review timing, same rules as words
+  due timestamptz,
+  lapses int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, lang, id)
+);
+create index if not exists user_lines_state on public.user_lines (lang, state, created_at);
+
+alter table public.user_lines enable row level security;
+drop policy if exists "own lines" on public.user_lines;
+create policy "own lines" on public.user_lines for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- Remove the table from the first version of this app, if it exists.
 drop table if exists public.progress;
