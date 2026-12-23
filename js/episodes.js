@@ -82,16 +82,17 @@ document.addEventListener("input",e=>{
 
 /* ---------- Your lines ---------- */
 function openEpList(){stopAudio();view={s:"eplist",del:null,busy:false};render();window.scrollTo(0,0);}
-function epDelete(id){const x=epLines("ja")[id];if(!x)return;if(x.op==="new")delete epLines("ja")[id];else{x.op="del";x.u=Date.now();}save();}
+/* Always a tombstone (op "del"), also for a line not sent yet, so a push already on its way cannot bring the line back. */
+function epDelete(id){const x=epLines("ja")[id];if(!x)return;x.op="del";x.u=Date.now();save();}
 function screenEpList(){
   const v=view,l="ja",c=epCounts(l),list=epList(l);
-  const r={row:"title",title:"Episode lines",prog:`<div class="psub">${plural(c.ready,"line")} ready · ${c.prep} being prepared${c.needs?` · ${c.needs} need you`:""}</div>`,back:{label:"Back",fn:()=>setTab("listen")},main:""};
+  const r={row:"title",title:"Episode lines",prog:`<div class="psub">${plural(c.ready,"line")} ready · ${c.prep} being prepared${c.needs?` · ${plural(c.needs,"line")} ${c.needs===1?"needs":"need"} you`:""}</div>`,back:{label:"Back",fn:()=>setTab("listen")},main:""};
   let h=uiCard(`<p style="margin:0">After an episode, capture the lines you want to learn. renhome splits each line into words and adds the meanings. A session is 5 lines: hear it, say it, see what it means.</p>`);
   if(epDb.msg)h+=uiCard(`<p class="small" style="margin:0"><strong>${esc(epDb.msg)}</strong></p>`);
   h+=uiCard(uiRow(uiTileIcon("mic"),"Capture a line","Say or type a line from an episode",()=>openEpCapture())+(DB&&dbUser?uiRow(uiTileIcon("review"),v.busy?"Checking…":"Check for ready lines","Lines that renhome prepared since you opened the app",async()=>{v.busy=true;render();await dbPullLines();v.busy=false;if(view===v)render();}):""),"list");
   if(list.length){
     h+=`<div class="sechd"><h2>Your lines</h2></div>`+uiCard(list.map(x=>{
-      const st=x.state==="done"?(x.d&&x.d>Date.now()?"Comes back "+fmtDate(x.d):"Ready"):(x.note?"Needs you: "+x.note:EP_STATE[x.state]||"Waiting for renhome");
+      const st=x.state==="done"&&x.line?(x.d&&x.d>Date.now()?"Comes back "+fmtDate(x.d):"Ready"):x.state==="done"?"Being prepared":(x.note?"Needs you: "+x.note:EP_STATE[x.state]||"Waiting for renhome");
       const meta=[x.show,x.ep,x.spk,x.tag?EP_TAG[x.tag]:""].filter(Boolean).join(" · ");
       const ask=v.del===x.id;
       return `<div class="line"><p class="q" style="margin:0" lang="ja">${esc(x.heard)}</p><p class="small muted" style="margin:2px 0">${esc(meta)}</p><p class="small" style="margin:0 0 6px">${esc(st)}</p>
@@ -114,10 +115,11 @@ async function epRecord(v){
   if(!canRecord){v.msg="This browser cannot record. Say the line out loud and compare it by ear.";render();return;}
   try{
     const st=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(st),ch=[];
-    if(v.rec&&v.rec.url)URL.revokeObjectURL(v.rec.url);
-    v.rec={mr,recording:true,url:null};
+    epStopRec(v);
+    v.rec={mr,recording:true,url:null,gone:false};
     mr.ondataavailable=e=>{if(e.data.size)ch.push(e.data);};
-    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());v.rec.url=URL.createObjectURL(new Blob(ch,{type:mr.mimeType||"audio/webm"}));v.rec.recording=false;if(view===v)render();};
+    const rec=v.rec;
+    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());rec.recording=false;if(rec.gone||v.rec!==rec)return;rec.url=URL.createObjectURL(new Blob(ch,{type:mr.mimeType||"audio/webm"}));if(view===v)render();};
     mr.start();render();
   }catch(e){v.rec=null;v.msg="The microphone is not available. Say the line out loud and compare it by ear.";render();}
 }
@@ -129,20 +131,23 @@ function epCheck(v){
   r.onend=()=>{if(fin)return;fin=true;v.msg="No speech was heard.";render();};
   try{r.start();}catch(e){fin=true;v.msg="Speech recognition could not start.";render();}
 }
-function epGo(v,phase){v.phase=phase;v.msg="";render();window.scrollTo(0,0);}
+/* Stops a running recording and frees the last one, so the microphone is never left on after the Say step. */
+function epStopRec(v){const r=v&&v.rec;if(!r)return;r.gone=true;if(r.recording){try{r.mr.stop();}catch(e){}}if(r.url)URL.revokeObjectURL(r.url);v.rec=null;}
+function epLeave(v,fn){epStopRec(v);fn();}
+function epGo(v,phase){if(phase!=="say")epStopRec(v);v.phase=phase;v.msg="";render();window.scrollTo(0,0);}
 function epNext(v,ok){
   const x=epCur(v);if(x){epGrade(x,ok);if(ok)v.okN++;else v.again++;}
-  if(v.rec&&v.rec.url)URL.revokeObjectURL(v.rec.url);
-  v.k++;v.phase="hear";v.rec=null;v.heardTry="";v.msg="";render();window.scrollTo(0,0);
+  epStopRec(v);
+  v.k++;v.phase="hear";v.heardTry="";v.msg="";render();window.scrollTo(0,0);
   const n=epCur(v);if(n&&S.settings.autoRead!==false)epSay(n.heard);
 }
 function screenEpSession(){
   const v=view,n=v.items.length,x=epCur(v);
-  const r={row:"title",title:"Episode lines",back:{label:"Back",fn:openEpList},main:""};
+  const r={row:"title",title:"Episode lines",back:{label:"Back",fn:()=>epLeave(v,openEpList)},main:""};
   if(!n){r.prog="";r.main=uiCard(`<h2>No lines are ready</h2><p style="margin:0">Capture lines from an episode first. renhome prepares them, then they appear here.</p>`);r.next={label:"Capture a line",fn:()=>openEpCapture()};return r;}
   if(v.k>=n||!x){
     r.prog=`<div class="ptext">Session finished</div><div class="bar"><i style="width:100%"></i></div>`;r.back={label:"Back",dis:true};
-    r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+" come back tomorrow. ":""}The others come back later, at longer gaps.</p>`,"tint");
+    r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+(v.again===1?" comes":" come")+" back tomorrow. ":""}The others come back later, at longer gaps.</p>`,"tint");
     r.next={label:"Back to Listen",fn:()=>setTab("listen")};return r;
   }
   const step=v.phase==="hear"?1:v.phase==="say"?2:3;
@@ -162,7 +167,7 @@ function screenEpSession(){
       <p class="center" style="margin:8px 0 0"><button class="btn link" data-a="${A(()=>epCheck(v))}">Check: show what the phone heard</button></p>
       ${v.heardTry?`<p class="small" style="margin:6px 0 0">The phone heard: <span lang="ja">${esc(v.heardTry)}</span></p>`:""}${v.msg?`<p class="small" role="status" style="margin:6px 0 0">${esc(v.msg)}</p>`:""}`);
     r.back={label:"Back",fn:()=>epGo(v,"hear")};
-    r.next={label:"Continue",fn:()=>{if(rec&&rec.recording)rec.mr.stop();epGo(v,"see");}};
+    r.next={label:"Continue",fn:()=>epGo(v,"see")};
     return r;
   }
   const s=epParsed(x),nw=epNew("ja",x);

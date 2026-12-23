@@ -66,6 +66,8 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
   const e2 = JSON.parse(W.eval(`JSON.stringify(S.ja.eplines["${second}"])`));
   check(e2.b === 1 && e2.d > Date.now() + 86000000 && e2.d < Date.now() + 86500000, "Show it again tomorrow brings the line back in one day, not in the same session");
   check(M().includes("Session finished") && M().includes("1 understood"), "the session ends with a summary");
+  W.eval("window.__st=0;window.__v={rec:{recording:true,mr:{stop(){window.__st=1;}},url:null}};epStopRec(window.__v)");
+  check(W.eval("window.__st")===1 && W.eval("window.__v.rec")===null, "leaving the Say step stops a running recording");
   // normalize drops broken lines
   W.eval(`S.ja.eplines.bad={id:"bad"};S.ja.eplines.ok2=${JSON.stringify(seed("ok2", { lp: -1 }))};S=normalize(JSON.parse(JSON.stringify(S)))`);
   check(!W.eval("'bad' in S.ja.eplines") && W.eval("!('lp' in S.ja.eplines.ok2)"), "normalize() removes a line without text and a wrong lapse count");

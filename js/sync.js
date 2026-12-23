@@ -25,7 +25,7 @@ function stateRows(st,uid){
     Object.keys(s.podDone||{}).filter(k=>s.podDone[k]).forEach(k=>acts.push({user_id:uid,lang:l,kind:"podcast",key:String(k)}));
     (s.grDone||[]).forEach(g=>acts.push({user_id:uid,lang:l,kind:"grammar",key:String(g)}));
   }
-  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume};}
+  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume,epLast:s.epLast};}
   const settings={user_id:uid,data:{v:1,lang:st.lang,tab:st.tab,settings:st.settings,per,lastActive:st.lastActive},updated_at:iso(st.updatedAt||Date.now())};
   const lines=[];for(const l of ["zh","ja"])Object.values(st[l].eplines||{}).forEach(x=>lines.push(epRow(x,l,uid)));
   return {words,acts,settings,lines};
@@ -38,7 +38,9 @@ function epMerge(out,rows){
   for(const l of ["zh","ja"]){
     const loc=out[l].eplines||(out[l].eplines={}),seen=new Set();
     (rows||[]).filter(r=>r.lang===l).forEach(r=>{seen.add(r.id);const x=loc[r.id];
-      const run={line:r.line||null,tag:r.level_tag||"",tnote:r.level_note||"",nw:Array.isArray(r.new_words)?r.new_words:[],note:r.note||null,state:r.state||"to do"};
+      /* A row back at 'to do' (captured or retyped) has old runner columns: they are left out until renhome processes it again. */
+      const todo=(r.state||"to do")==="to do";
+      const run={line:todo?null:r.line||null,tag:todo?"":r.level_tag||"",tnote:todo?"":r.level_note||"",nw:!todo&&Array.isArray(r.new_words)?r.new_words:[],note:todo?null:r.note||null,state:r.state||"to do"};
       if(x&&x.op){if(x.op==="rev"||x.op==="del")Object.assign(x,run);return;}
       loc[r.id]=Object.assign({id:r.id,show:r.show||"",ep:r.episode||"",spk:r.speaker||"",heard:r.heard||"",b:r.box||0,d:ms(r.due),lp:r.lapses||0,at:ms(r.created_at),u:ms(r.updated_at)},run);});
     Object.keys(loc).forEach(id=>{if(!seen.has(id)&&loc[id].op!=="new")delete loc[id];});
@@ -82,7 +84,7 @@ async function dbPull(){
   }catch(e){dbMsg="Could not load progress from your account: "+(e.message||e)+". The copy on this device is used.";}
 }
 /* Episode lines in their own step: an error here (for example the table is not set up yet) is shown on the Episode lines screen and stops nothing else. */
-function epDbErr(e){const m=String(e&&(e.message||e.code)||e);epDb.off=/user_lines|PGRST205|42P01/.test(m+(e&&e.code||""));epDb.msg=epDb.off?"Lines are kept on this phone only: the lines table is not set up in the database yet (run section 5 of supabase.sql in the Supabase SQL Editor).":"Could not sync lines: "+m+". They are kept on this phone.";}
+function epDbErr(e){const m=String(e&&(e.message||e.code)||e),c=e&&e.code;epDb.off=c==="PGRST205"||c==="42P01";epDb.msg=epDb.off?"Lines are kept on this phone only: the lines table is not set up in the database yet (run section 5 of supabase.sql in the Supabase SQL Editor).":"Could not sync lines: "+m+". They are kept on this phone.";}
 async function dbPullLines(){
   if(!DB||!dbUser)return;
   try{const rl=await dbSelect("user_lines");S=normalize(epMerge(S,rl));try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}epDb.off=false;epDb.msg="";}
@@ -93,13 +95,14 @@ async function epPush(){
   const uid=dbUser.id;
   try{
     for(const l of ["zh","ja"])for(const x of Object.values(S[l].eplines||{})){
-      if(!x.op)continue;const op=x.op,row=epRow(x,l,uid),key=q=>q.eq("user_id",uid).eq("lang",l).eq("id",x.id);let res;
+      if(!x.op)continue;const op=x.op,u0=x.u,row=epRow(x,l,uid),key=q=>q.eq("user_id",uid).eq("lang",l).eq("id",x.id);let res;
       if(op==="new")res=await DB.from("user_lines").upsert(row);
       else if(op==="heard")res=await key(DB.from("user_lines").update({show:row.show,episode:row.episode,speaker:row.speaker,heard:row.heard,state:"to do",box:row.box,due:row.due,lapses:row.lapses,updated_at:row.updated_at}));
       else if(op==="rev")res=await key(DB.from("user_lines").update({box:row.box,due:row.due,lapses:row.lapses,updated_at:row.updated_at}));
       else if(op==="del")res=await key(DB.from("user_lines").delete());
       if(res&&res.error)throw res.error;
-      if(x.op===op){if(op==="del")delete S[l].eplines[x.id];else delete x.op;}
+      /* Clear the change only if nothing changed the line while the request ran (a retype or delete then waits for the next push). */
+      if(x.op===op&&x.u===u0){if(op==="del")delete S[l].eplines[x.id];else delete x.op;}
     }
     try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
   }catch(e){epDbErr(e);}

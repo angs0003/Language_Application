@@ -187,7 +187,7 @@ function homeListen(l,r){
   h+=`<div class="sechd"><h2>For ${esc((LEVELS[l][lv-1]||["Level "+lv])[0])}</h2></div>`;
   h+=tiles.length?`<div class="tgrid">${tiles.map(x=>`<button class="tile" data-a="${A(x.fn)}"><span class="tart" ${x.ch?`lang="${L[l].hl}"`:""}>${x.ch?esc(x.ch):ico(x.ico||"play",34)}<span class="tkind">${esc(x.k)}</span>${x.done?`<span class="tdone">${STATUS.ok}</span>`:""}</span><span class="tt">${esc(x.t)}</span><span class="tm">${esc(x.m||"")}</span></button>`).join("")}</div>`
     :uiCard(`<p style="margin:0" class="muted">${f==="stories"?"Story chapters unlock when you learn all words of their theme.":"Nothing here yet."}</p>`);
-  if(l==="ja"&&(f==="all"||f==="video")){const c=epCounts(l);h+=uiCard(uiRow(uiTileIcon("mic"),"Episode lines",c.all?plural(c.ready,"line")+" ready"+(c.needs?" · "+c.needs+" need you":"")+" · capture more":"Learn lines from an episode you watched",openEpList),"list");}
+  if(l==="ja"&&(f==="all"||f==="video")){const c=epCounts(l);h+=uiCard(uiRow(uiTileIcon("mic"),"Episode lines",c.all?plural(c.ready,"line")+" ready"+(c.needs?" · "+plural(c.needs,"line")+(c.needs===1?" needs":" need")+" you":"")+" · capture more":"Learn lines from an episode you watched",openEpList),"list");}
   if(f==="all"||f==="video")h+=uiCard(uiRow(uiTileIcon("plus"),"Add a video","Paste a YouTube link, then watch it here",()=>openSub("watchadd")),"list")+tvCard(l,lv);
   r.main=h;
 }
