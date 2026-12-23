@@ -171,7 +171,7 @@ function screenEpSession(){
     return r;
   }
   const s=epParsed(x),nw=epNew("ja",x);
-  r.main=uiCard(`${uiLabel("STEP 3: SEE IT")}${s?`<div class="sent"><div class="sbody">${glossHTML("ja",s.tokens,[],false,true)}${s.english?`<p class="eng">${esc(s.english)}</p>`:""}</div><button class="play" data-a="${A(()=>epSay(x.heard))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`:`<p lang="ja">${esc(x.heard)}</p>`}
+  r.main=uiCard(`${uiLabel("STEP 3: SEE IT")}${s?`<div class="sent epsee"><div class="sbody">${glossHTML("ja",s.tokens,[],false,true)}${s.english?`<p class="eng">${esc(s.english)}</p>`:""}</div><button class="play" data-a="${A(()=>epSay(x.heard))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`:`<p lang="ja">${esc(x.heard)}</p>`}
     ${x.tag?`<p style="margin:8px 0 0"><strong>${esc(EP_TAG[x.tag]||x.tag)}</strong>${x.tnote?": "+esc(x.tnote):""}</p>`:""}
     ${child?`<p class="small muted" style="margin:4px 0 0">This line is for listening only, so step 2 was skipped.</p>`:""}
     ${nw.length?`<p class="small" style="margin:8px 0 0">New words: <span lang="ja">${nw.map(esc).join("、")}</span>. Tap a word to see its reading and meaning.</p>`:""}
