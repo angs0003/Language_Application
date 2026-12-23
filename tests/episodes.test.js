@@ -1,0 +1,111 @@
+/* Episode lines (docs/features/episode-lines.md): Listen row, capture, line picking, the 5-line session, review,
+   and sync with the user_lines table (including a database where the table is not set up yet). Run: node tests/episodes.test.js */
+const { mockDB, makeDom, wait, ready, tools } = require("./helpers");
+const loadContent = require("../tools/load-content");
+const { buildRows } = require("../js/content-rows");
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); else console.log("ok:", msg); };
+const emoji = s => /\p{Extended_Pictographic}/u.test(s);
+const LINE = "ちち|chichi|father / は|wa|(topic) / かっこいいです|kakkoiidesu|cool / 。";
+const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", spk: "Loid", heard: "ちちはかっこいいです。", line: LINE, tag: "polite", tnote: "Staff, strangers, coworkers", state: "done", note: null, nw: ["ちち", "かっこいい"], b: 0, d: 0, lp: 0, at: 1, u: 1 }, o || {});
+(async () => {
+  // 1. Without a database: Listen row, capture, picking, session, review.
+  const dom = makeDom({ db: null, failures }); await ready(dom);
+  const { d, W, M, click, tab, lang } = tools(dom, failures);
+  const designOk = label => {
+    check(!emoji(M() + d.getElementById("hd").textContent), label + ": no emoji");
+    check(d.querySelectorAll("#bbar .btn.pri").length + d.querySelectorAll("#main .btn.pri").length <= 1, label + ": at most one primary button");
+    check([...d.querySelectorAll("button")].every(b => b.textContent.trim() || b.getAttribute("aria-label")), label + ": icon buttons have labels");
+  };
+  lang("zh"); click("Skip and start"); tab("Listen");
+  check(!M().includes("Episode lines"), "Chinese: no Episode lines row");
+  lang("ja"); if (M().includes("Skip and start")) click("Skip and start"); tab("Listen");
+  check(M().includes("Episode lines") && M().includes("Learn lines from an episode you watched"), "Japanese: the Listen tab shows the Episode lines row");
+  W.eval("openEpList()");
+  check(M().includes("Capture a line") && d.getElementById("nextbtn").textContent.includes("Capture a line"), "list without ready lines offers Capture a line");
+  designOk("list");
+  // Capture
+  W.eval("openEpCapture()"); designOk("capture");
+  check(d.getElementById("nextbtn").disabled, "Save line is off while the text is empty");
+  const ta = d.getElementById("eptext"); ta.value = "ちちはかっこいいです。"; ta.dispatchEvent(new W.Event("input", { bubbles: true }));
+  check(!d.getElementById("nextbtn").disabled, "typing a line turns on Save line");
+  d.getElementById("epshow").value = "Spy x Family"; d.getElementById("epshow").dispatchEvent(new W.Event("input", { bubbles: true }));
+  click("Loid"); click("Save line");
+  const saved = JSON.parse(W.eval("JSON.stringify(Object.values(S.ja.eplines))"));
+  check(saved.length === 1 && saved[0].state === "to do" && saved[0].op === "new" && saved[0].spk === "Loid" && saved[0].show === "Spy x Family", "a saved line is 'to do' with its show and speaker");
+  check(M().includes("Line saved"), "the capture screen says the line was saved");
+  check(W.eval("S.ja.epLast.show") === "Spy x Family", "the show is remembered for the next capture");
+  check(W.eval("epReady('ja').length") === 0, "an unprocessed line is not ready for a session");
+  // Picking: same order as anime-lines pick_lines
+  W.eval(`S.ja.eplines={};
+    [["a","とても長い一行です",["x"],"polite"],["b","短い",["x","y"],"casual"],["c","子ども1",["x"],"child"],["dd","子ども2",["x"],"child"],["e","多い",["p","q","r","s"],"casual"],["f","少し多い",["p","q","r"],"casual"],["g","全部",[],"casual"]]
+      .forEach(([id,h,nw,tag])=>S.ja.eplines[id]=({id,show:"",ep:"",spk:"",heard:h,line:"${LINE}",tag,tnote:"",state:"done",note:null,nw,b:0,d:0,lp:0,at:1,u:1}));`);
+  check(W.eval("epPick('ja',5).map(x=>x.id).join()") === "b,c,a,f,e", "lines are picked like the runner's rule (1 or 2 new words first, at most 1 child line)");
+  W.eval(`S.ja.eplines.a.d=Date.now()+86400000`);
+  check(!W.eval("epReady('ja').some(x=>x.id==='a')"), "a line that is not due yet is not ready");
+  // Session
+  W.eval(`S.ja.eplines={l1:${JSON.stringify(seed("l1"))},l2:${JSON.stringify(seed("l2", { tag: "child", tnote: "Listen only: adults do not say it this way", spk: "Anya" }))}};save();epStart()`);
+  check(W.eval("view.s") === "eps" && W.eval("view.items.length") === 2, "the session starts with the ready lines");
+  check(!d.getElementById("main").innerHTML.includes("かっこいい"), "step 1 hides the text");
+  designOk("session step 1");
+  const first = W.eval("view.items[0]"), child = W.eval("S.ja.eplines[view.items[0]].tag==='child'");
+  click("Continue");
+  check(W.eval("view.phase") === (child ? "see" : "say"), "Continue goes to Say it (or to See it for a child line)");
+  if (!child) { designOk("session step 2"); check(M().includes("Record your try") && M().includes("stays on this phone"), "step 2 offers a recording that stays on the phone"); click("Continue"); }
+  check(d.querySelectorAll("#main .tk:not(.pu)").length === 3 && M().includes("Polite"), "step 3 shows the words and the speech level");
+  designOk("session step 3");
+  click("I understood it");
+  const e1 = JSON.parse(W.eval(`JSON.stringify(S.ja.eplines["${first}"])`));
+  check(e1.b === 1 && e1.d > Date.now() && e1.op === "rev", "I understood it raises the line's box and sets a due date");
+  // second line
+  if (W.eval("view.phase") === "hear") click("Continue");
+  if (W.eval("view.phase") === "say") click("Continue");
+  const second = W.eval("view.items[1]");
+  if (W.eval(`S.ja.eplines["${second}"].tag==='child'`)) check(M().includes("listening only"), "a child line says step 2 was skipped");
+  click("Show it again tomorrow");
+  const e2 = JSON.parse(W.eval(`JSON.stringify(S.ja.eplines["${second}"])`));
+  check(e2.b === 1 && e2.d > Date.now() + 86000000 && e2.d < Date.now() + 86500000, "Show it again tomorrow brings the line back in one day, not in the same session");
+  check(M().includes("Session finished") && M().includes("1 understood"), "the session ends with a summary");
+  // normalize drops broken lines
+  W.eval(`S.ja.eplines.bad={id:"bad"};S.ja.eplines.ok2=${JSON.stringify(seed("ok2", { lp: -1 }))};S=normalize(JSON.parse(JSON.stringify(S)))`);
+  check(!W.eval("'bad' in S.ja.eplines") && W.eval("!('lp' in S.ja.eplines.ok2)"), "normalize() removes a line without text and a wrong lapse count");
+
+  // 2. With a database: capture is sent, runner columns come back, review keeps them, a second device sees the line, delete removes it.
+  const store = {}; mockDB(store, null); store.tables.content = buildRows(loadContent(), "v-test");
+  const user = { id: "user-ep", email: "ep@example.com" };
+  const a = makeDom({ db: mockDB(store, user), failures }); await ready(a); await wait(100);
+  const A = tools(a, failures); A.lang("ja"); A.click("Skip and start");
+  A.W.eval("openEpCapture();view.text='食べてる?';view.spk='Anya';epSave(view)");
+  await wait(2300);
+  const T = store.tables;
+  let row = T.user_lines.find(r => r.user_id === "user-ep");
+  check(row && row.state === "to do" && row.heard === "食べてる?" && row.speaker === "Anya" && !("line" in row), "the captured line is sent with the app's columns only");
+  check(A.W.eval("Object.values(S.ja.eplines)[0].op") === undefined, "the line has no unsent change after the push");
+  // the renhome runner processes it
+  Object.assign(row, { state: "done", line: "食べてる|tabeteru|to eat / ?", level_tag: "child", level_note: "Listen only: adults do not say it this way", new_words: ["食べる"], note: null, updated_at: new Date().toISOString() });
+  await A.W.eval("dbPullLines()");
+  const id = A.W.eval("Object.keys(S.ja.eplines)[0]");
+  check(A.W.eval(`S.ja.eplines["${id}"].state`) === "done" && A.W.eval(`S.ja.eplines["${id}"].tag`) === "child", "the runner's result comes back to the phone");
+  A.W.eval(`epGrade(S.ja.eplines["${id}"],true)`); await wait(2300);
+  row = T.user_lines.find(r => r.id === id);
+  check(row.box === 1 && row.line === "食べてる|tabeteru|to eat / ?" && row.state === "done", "a review updates the box and keeps the runner's columns");
+  const b = makeDom({ db: mockDB(store, user), failures }); await ready(b); await wait(400);
+  const B = tools(b, failures);
+  check(B.W.eval(`S.ja.eplines["${id}"]&&S.ja.eplines["${id}"].b`) === 1, "a second device gets the line with its review box");
+  B.W.eval(`epDelete("${id}")`); await wait(2300);
+  check(!T.user_lines.some(r => r.id === id) && !B.W.eval(`"${id}" in S.ja.eplines`), "deleting a line removes it from the database and the phone");
+
+  // 3. The table is not set up yet: words still sync, lines stay on the phone with a plain message.
+  const store2 = {}; mockDB(store2, null); store2.tables.content = buildRows(loadContent(), "v-test"); delete store2.tables.user_lines;
+  const c = makeDom({ db: mockDB(store2, { id: "user-old", email: "old@example.com" }), failures }); await ready(c); await wait(100);
+  const Cc = tools(c, failures); Cc.lang("ja"); Cc.click("Skip and start");
+  Cc.W.eval("openEpCapture();view.text='はい';epSave(view)"); await wait(2300);
+  check(store2.tables.user_settings.some(r => r.user_id === "user-old"), "settings still sync when the lines table is missing");
+  check(Cc.W.eval("epDb.off") === true && Cc.W.eval("Object.values(S.ja.eplines)[0].op") === "new", "the line stays on the phone with its change kept");
+  Cc.W.eval("openEpList()");
+  check(Cc.M().includes("not set up in the database yet") && Cc.M().includes("supabase.sql"), "the Episode lines screen says the table is not set up");
+
+  if (failures.length) { console.error("\nEpisode lines test FAILED:\n- " + failures.join("\n- ")); process.exit(1); }
+  console.log("Episode lines test OK.");
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
