@@ -34,7 +34,7 @@ function epSay(text,slow){
   speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=L.ja.code;const v=voiceFor("ja");if(v)u.voice=v;u.rate=0.9*S.settings.speed*(slow?0.75:1);speechSynthesis.speak(u);
 }
 /* Review: "I understood it" is a correct answer; "Show it again tomorrow" is a wrong answer that comes back tomorrow, not in the same session. */
-function epGrade(x,ok){srsStep(x,ok);if(!ok)x.d=Date.now()+DAY;if(x.op!=="new"&&x.op!=="heard")x.op="rev";save();}
+function epGrade(x,ok){srsStep(x,ok);x.u=Date.now();if(!ok)x.d=Date.now()+DAY;if(x.op!=="new"&&x.op!=="heard")x.op="rev";save();}
 function epMark(x,op){x.u=Date.now();if(x.op!=="new")x.op=op;}
 
 /* ---------- Capture ---------- */
@@ -87,7 +87,7 @@ function epDelete(id){const x=epLines("ja")[id];if(!x)return;x.op="del";x.u=Date
 function screenEpList(){
   const v=view,l="ja",c=epCounts(l),list=epList(l);
   const r={row:"title",title:"Episode lines",prog:`<div class="psub">${plural(c.ready,"line")} ready · ${c.prep} being prepared${c.needs?` · ${plural(c.needs,"line")} ${c.needs===1?"needs":"need"} you`:""}</div>`,back:{label:"Back",fn:()=>setTab("listen")},main:""};
-  let h=uiCard(`<p style="margin:0">After an episode, capture the lines you want to learn. renhome splits each line into words and adds the meanings. A session is 5 lines: hear it, say it, see what it means.</p>`);
+  let h=uiCard(`<p style="margin:0">After an episode, capture the lines you want to learn. renhome is your home server, the computer that prepares your lines. It splits each line into words and adds the meanings. A session is 5 lines: hear it, say it, see what it means.</p>`);
   if(epDb.msg)h+=uiCard(`<p class="small" style="margin:0"><strong>${esc(epDb.msg)}</strong></p>`);
   h+=uiCard(uiRow(uiTileIcon("mic"),"Capture a line","Say or type a line from an episode",()=>openEpCapture())+(DB&&dbUser?uiRow(uiTileIcon("review"),v.busy?"Checking…":"Check for ready lines","Lines that renhome prepared since you opened the app",async()=>{v.busy=true;render();await dbPullLines();v.busy=false;if(view===v)render();}):""),"list");
   if(list.length){
@@ -113,15 +113,19 @@ function epCur(v){return v.items[v.k]?epLines("ja")[v.items[v.k]]:null;}
 async function epRecord(v){
   if(v.rec&&v.rec.mr&&v.rec.recording){v.rec.mr.stop();return;}
   if(!canRecord){v.msg="This browser cannot record. Say the line out loud and compare it by ear.";render();return;}
+  if(v.recBusy)return;
+  epStopRec(v);const tok=v.recTok;v.recBusy=true;
   try{
-    const st=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(st),ch=[];
-    epStopRec(v);
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});v.recBusy=false;
+    /* The permission prompt can stay open while the learner leaves the Say step: then the microphone is closed at once. */
+    if(!epRecLive(v,tok)){st.getTracks().forEach(t=>t.stop());return;}
+    const mr=new MediaRecorder(st),ch=[];
     v.rec={mr,recording:true,url:null,gone:false};
     mr.ondataavailable=e=>{if(e.data.size)ch.push(e.data);};
     const rec=v.rec;
     mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());rec.recording=false;if(rec.gone||v.rec!==rec)return;rec.url=URL.createObjectURL(new Blob(ch,{type:mr.mimeType||"audio/webm"}));if(view===v)render();};
     mr.start();render();
-  }catch(e){v.rec=null;v.msg="The microphone is not available. Say the line out loud and compare it by ear.";render();}
+  }catch(e){v.recBusy=false;v.rec=null;if(!epRecLive(v,tok))return;v.msg="The microphone is not available. Say the line out loud and compare it by ear.";render();}
 }
 function epCheck(v){
   if(!SR){v.msg="Speech recognition is not available in this browser.";render();return;}
@@ -132,7 +136,8 @@ function epCheck(v){
   try{r.start();}catch(e){fin=true;v.msg="Speech recognition could not start.";render();}
 }
 /* Stops a running recording and frees the last one, so the microphone is never left on after the Say step. */
-function epStopRec(v){const r=v&&v.rec;if(!r)return;r.gone=true;if(r.recording){try{r.mr.stop();}catch(e){}}if(r.url)URL.revokeObjectURL(r.url);v.rec=null;}
+function epRecLive(v,tok){return view===v&&v.phase==="say"&&v.recTok===tok;}
+function epStopRec(v){if(!v)return;v.recTok=(v.recTok||0)+1;const r=v.rec;if(!r)return;r.gone=true;if(r.recording){try{r.mr.stop();}catch(e){}}if(r.url)URL.revokeObjectURL(r.url);v.rec=null;}
 function epLeave(v,fn){epStopRec(v);fn();}
 function epGo(v,phase){if(phase!=="say")epStopRec(v);v.phase=phase;v.msg="";render();window.scrollTo(0,0);}
 function epNext(v,ok){

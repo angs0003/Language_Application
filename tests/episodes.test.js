@@ -68,6 +68,10 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
   check(M().includes("Session finished") && M().includes("1 understood"), "the session ends with a summary");
   W.eval("window.__st=0;window.__v={rec:{recording:true,mr:{stop(){window.__st=1;}},url:null}};epStopRec(window.__v)");
   check(W.eval("window.__st")===1 && W.eval("window.__v.rec")===null, "leaving the Say step stops a running recording");
+  W.eval("window.__w={phase:'say',rec:null};view=window.__w;window.__tok=(epStopRec(window.__w),window.__w.recTok)");
+  check(W.eval("epRecLive(window.__w,window.__tok)")===true, "a recording that is still on the Say step may start");
+  W.eval("epGo(window.__w,'see')");
+  check(W.eval("epRecLive(window.__w,window.__tok)")===false, "a recording whose permission prompt was answered after leaving the Say step is closed at once");
   // normalize drops broken lines
   W.eval(`S.ja.eplines.bad={id:"bad"};S.ja.eplines.ok2=${JSON.stringify(seed("ok2", { lp: -1 }))};S=normalize(JSON.parse(JSON.stringify(S)))`);
   check(!W.eval("'bad' in S.ja.eplines") && W.eval("!('lp' in S.ja.eplines.ok2)"), "normalize() removes a line without text and a wrong lapse count");
@@ -88,7 +92,7 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
   await A.W.eval("dbPullLines()");
   const id = A.W.eval("Object.keys(S.ja.eplines)[0]");
   check(A.W.eval(`S.ja.eplines["${id}"].state`) === "done" && A.W.eval(`S.ja.eplines["${id}"].tag`) === "child", "the runner's result comes back to the phone");
-  A.W.eval(`epGrade(S.ja.eplines["${id}"],true)`); await wait(2300);
+  A.W.eval(`S.ja.eplines["${id}"].u=1;epGrade(S.ja.eplines["${id}"],true)`); check(A.W.eval(`S.ja.eplines["${id}"].u`)>1, "grading a line updates its change time"); await wait(2300);
   row = T.user_lines.find(r => r.id === id);
   check(row.box === 1 && row.line === "食べてる|tabeteru|to eat / ?" && row.state === "done", "a review updates the box and keeps the runner's columns");
   const b = makeDom({ db: mockDB(store, user), failures }); await ready(b); await wait(400);
