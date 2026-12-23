@@ -19,7 +19,7 @@ const ICONS={
  book:'<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
  grammar:'<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/>', video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
  plus:'<path d="M12 5v14"/><path d="M5 12h14"/>', tv:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/>',
- review:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>', chevd:'<path d="M6 9l6 6 6-6"/>',
+ review:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>', chevd:'<path d="M6 9l6 6 6-6"/>',
 };
 function ico(n,size=22,extra=""){return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[n]||""}</svg>`;}
 const PLAY=ico("speaker",20);
@@ -39,7 +39,7 @@ function deEmoji(html){
 const TABS=[["learn","path","Learn"],["practise","practise","Practise"],["listen","listen","Listen"],["travel","travel","Travel"]];
 const OLD_TAB={path:"learn",stories:"learn",trip:"travel",pod:"listen",watch:"listen",kanji:"practise",grammar:"practise",review:"practise",talk:"listen"};
 function curTab(){let t=S.tab||"learn";if(OLD_TAB[t])t=OLD_TAB[t];if(!TABS.some(x=>x[0]===t))t="learn";return t;}
-function secOf(){const m={home:curTab(),lesson:"learn",place:"learn",test:"learn",story:"learn",theme:"learn",gram:"practise",review:"practise",cards:"practise",vocab:"practise",kanji:"practise",klearn:"practise",kana:"practise",pod:"listen",player:"listen",video:"listen",trip:"travel",casual:"practise",settings:"learn",talk:"listen"};if(view.s==="lib")return LIB_SEC[view.sec]||curTab();return m[view.s]||"learn";}
+function secOf(){const m={home:curTab(),lesson:"learn",place:"learn",test:"learn",story:"learn",theme:"learn",gram:"practise",review:"practise",cards:"practise",vocab:"practise",kanji:"practise",klearn:"practise",kana:"practise",pod:"listen",player:"listen",video:"listen",trip:"travel",casual:"practise",settings:"learn",talk:"listen",eps:"listen",epcap:"listen",eplist:"listen"};if(view.s==="lib")return LIB_SEC[view.sec]||curTab();return m[view.s]||"learn";}
 function setTab(k){S.tab=k;libSec=null;save();view={s:"home"};render();window.scrollTo(0,0);}
 function uiCard(inner,cls=""){return `<div class="card ${cls}">${inner}</div>`;}
 function uiLabel(t){return `<span class="lbl">${esc(t)}</span>`;}
@@ -187,6 +187,7 @@ function homeListen(l,r){
   h+=`<div class="sechd"><h2>For ${esc((LEVELS[l][lv-1]||["Level "+lv])[0])}</h2></div>`;
   h+=tiles.length?`<div class="tgrid">${tiles.map(x=>`<button class="tile" data-a="${A(x.fn)}"><span class="tart" ${x.ch?`lang="${L[l].hl}"`:""}>${x.ch?esc(x.ch):ico(x.ico||"play",34)}<span class="tkind">${esc(x.k)}</span>${x.done?`<span class="tdone">${STATUS.ok}</span>`:""}</span><span class="tt">${esc(x.t)}</span><span class="tm">${esc(x.m||"")}</span></button>`).join("")}</div>`
     :uiCard(`<p style="margin:0" class="muted">${f==="stories"?"Story chapters unlock when you learn all words of their theme.":"Nothing here yet."}</p>`);
+  if(l==="ja"&&(f==="all"||f==="video")){const c=epCounts(l);h+=uiCard(uiRow(uiTileIcon("mic"),"Episode lines",c.all?plural(c.ready,"line")+" ready"+(c.needs?" · "+plural(c.needs,"line")+(c.needs===1?" needs":" need")+" you":"")+" · capture more":"Learn lines from an episode you watched",openEpList),"list");}
   if(f==="all"||f==="video")h+=uiCard(uiRow(uiTileIcon("plus"),"Add a video","Paste a YouTube link, then watch it here",()=>openSub("watchadd")),"list")+tvCard(l,lv);
   r.main=h;
 }
@@ -219,7 +220,7 @@ function render(){if(typeof closeCallout==="function")closeCallout();
   acts={};A.n=0;
   document.body.dataset.lang=S.lang;document.body.dataset.sec=secOf();
   let r;const v=view.s;
-  const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings};
+  const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings,eps:screenEpSession,epcap:screenEpCapture,eplist:screenEpList};
   r=(map[v]||screenHome)();
   const hd=document.getElementById("hd");
   if(r.tab){

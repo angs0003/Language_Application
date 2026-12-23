@@ -3,7 +3,9 @@
    Files load in the order listed in js/loader.js (APP_FILES); they share one global scope. */
 /* ---------- Database sync (Supabase) ----------
    Tables: word_progress (one row per word), activity (one row per finished item),
-   user_settings (one row per user). See supabase.sql. */
+   user_settings (one row per user), user_lines (one row per episode line, js/episodes.js). See supabase.sql.
+   user_lines has two writers: the app writes its own columns (EP_APP_COLS) and the renhome runner writes the rest (line, level_tag, new_words, note, state "waiting"/"done").
+   The app never upserts a whole row over the runner's columns, and lines sync in their own step, so a missing table does not stop the other tables. */
 const DB=window.LS_DB||null;
 let dbUser=null,dbMsg="",dbT=null,syBusy=false,syAgain=false;
 const dbLast={w:{},a:{},s:""};
@@ -23,14 +25,33 @@ function stateRows(st,uid){
     Object.keys(s.podDone||{}).filter(k=>s.podDone[k]).forEach(k=>acts.push({user_id:uid,lang:l,kind:"podcast",key:String(k)}));
     (s.grDone||[]).forEach(g=>acts.push({user_id:uid,lang:l,kind:"grammar",key:String(g)}));
   }
-  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume};}
+  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume,epLast:s.epLast};}
   const settings={user_id:uid,data:{v:1,lang:st.lang,tab:st.tab,settings:st.settings,per,lastActive:st.lastActive},updated_at:iso(st.updatedAt||Date.now())};
-  return {words,acts,settings};
+  const lines=[];for(const l of ["zh","ja"])Object.values(st[l].eplines||{}).forEach(x=>lines.push(epRow(x,l,uid)));
+  return {words,acts,settings,lines};
+}
+/* App-owned columns of a user_lines row (anime-lines/build-plan.md in life-automation, "Who writes which columns"). */
+function epRow(x,l,uid){return {user_id:uid,lang:l,id:x.id,show:x.show||null,episode:x.ep||null,speaker:x.spk||null,source:"capture",heard:x.heard,state:x.state==="done"||x.state==="waiting"?x.state:"to do",box:x.b||0,due:iso(x.d),lapses:x.lp||0,created_at:iso(x.at||x.u||Date.now()),updated_at:iso(x.u||Date.now())};}
+/* Remote user_lines rows into the state. A line with a change that is not sent yet (op) keeps its own app columns;
+   the runner's columns always come from the database, unless the line was just captured or retyped on this device. A line that is gone from the database is removed, unless it is new here. */
+function epMerge(out,rows){
+  for(const l of ["zh","ja"]){
+    const loc=out[l].eplines||(out[l].eplines={}),seen=new Set();
+    (rows||[]).filter(r=>r.lang===l).forEach(r=>{seen.add(r.id);const x=loc[r.id];
+      /* A row back at 'to do' (captured or retyped) has old runner columns: they are left out until renhome processes it again. */
+      const todo=(r.state||"to do")==="to do";
+      const run={line:todo?null:r.line||null,tag:todo?"":r.level_tag||"",tnote:todo?"":r.level_note||"",nw:!todo&&Array.isArray(r.new_words)?r.new_words:[],note:todo?null:r.note||null,state:r.state||"to do"};
+      if(x&&x.op){if(x.op==="rev"||x.op==="del")Object.assign(x,run);return;}
+      loc[r.id]=Object.assign({id:r.id,show:r.show||"",ep:r.episode||"",spk:r.speaker||"",heard:r.heard||"",b:r.box||0,d:ms(r.due),lp:r.lapses||0,at:ms(r.created_at),u:ms(r.updated_at)},run);});
+    Object.keys(loc).forEach(id=>{if(!seen.has(id)&&loc[id].op!=="new")delete loc[id];});
+  }
+  return out;
 }
 const wKey=r=>r.lang+"|"+r.word,aKey=r=>r.lang+"|"+r.kind+"|"+r.key;
-function mergeRemote(st,rw,ra,rs){
-  /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union. */
+function mergeRemote(st,rw,ra,rs,rl){
+  /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
+  if(rl)epMerge(out,rl);
   if(rs&&rs.data&&ms(rs.updated_at)>(st.updatedAt||0)){const d=rs.data;out.lang=d.lang||out.lang;out.tab=d.tab||out.tab;out.settings=Object.assign({},out.settings,d.settings||{});out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);
     for(const l of ["zh","ja"])if(d.per&&d.per[l])Object.assign(out[l],d.per[l]);}
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
@@ -57,9 +78,34 @@ async function dbPull(){
     S=mergeRemote(S,rw,ra,rs);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
     rw.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});ra.forEach(r=>{dbLast.a[aKey(r)]=1;});if(rs)dbLast.s=JSON.stringify(rs.data);
     dbMsg="Progress loaded from your account at "+new Date().toLocaleTimeString()+".";
+    await dbPullLines();
     if(view.s==="home"||view.s==="settings")render();
     await dbPush();
   }catch(e){dbMsg="Could not load progress from your account: "+(e.message||e)+". The copy on this device is used.";}
+}
+/* Episode lines in their own step: an error here (for example the table is not set up yet) is shown on the Episode lines screen and stops nothing else. */
+function epDbErr(e){const m=String(e&&(e.message||e.code)||e),c=e&&e.code;epDb.off=c==="PGRST205"||c==="42P01";epDb.msg=epDb.off?"Lines are kept on this phone only: the lines table is not set up in the database yet (run section 5 of supabase.sql in the Supabase SQL Editor).":"Could not sync lines: "+m+". They are kept on this phone.";}
+async function dbPullLines(){
+  if(!DB||!dbUser)return;
+  try{const rl=await dbSelect("user_lines");S=normalize(epMerge(S,rl));try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}epDb.off=false;epDb.msg="";}
+  catch(e){epDbErr(e);}
+}
+async function epPush(){
+  if(!DB||!dbUser||epDb.off)return;
+  const uid=dbUser.id;
+  try{
+    for(const l of ["zh","ja"])for(const x of Object.values(S[l].eplines||{})){
+      if(!x.op)continue;const op=x.op,u0=x.u,row=epRow(x,l,uid),key=q=>q.eq("user_id",uid).eq("lang",l).eq("id",x.id);let res;
+      if(op==="new")res=await DB.from("user_lines").upsert(row);
+      else if(op==="heard")res=await key(DB.from("user_lines").update({show:row.show,episode:row.episode,speaker:row.speaker,heard:row.heard,state:"to do",box:row.box,due:row.due,lapses:row.lapses,updated_at:row.updated_at}));
+      else if(op==="rev")res=await key(DB.from("user_lines").update({box:row.box,due:row.due,lapses:row.lapses,updated_at:row.updated_at}));
+      else if(op==="del")res=await key(DB.from("user_lines").delete());
+      if(res&&res.error)throw res.error;
+      /* Clear the change only if nothing changed the line while the request ran (a retype or delete then waits for the next push). */
+      if(x.op===op&&x.u===u0){if(op==="del")delete S[l].eplines[x.id];else delete x.op;}
+    }
+    try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  }catch(e){epDbErr(e);}
 }
 const cmpW=r=>[r.box,r.due,r.saved,r.reading,r.meaning,r.sentence,r.source,r.saved_box,r.saved_due,r.lapses||0,r.saved_lapses||0,r.sentence_tokens||null];
 function dbQueue(){if(!DB||!dbUser)return;clearTimeout(dbT);dbT=setTimeout(dbPush,1500);}
@@ -76,6 +122,7 @@ async function dbPush(){
     const sj=JSON.stringify(settings.data);if(sj!==dbLast.s){const {error}=await DB.from("user_settings").upsert(settings);if(error)throw error;dbLast.s=sj;}
     wNew.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});aNew.forEach(r=>{dbLast.a[aKey(r)]=1;});
     dbMsg="Saved to your account at "+new Date().toLocaleTimeString()+".";
+    await epPush();
   }catch(e){dbMsg=(navigator.onLine===false?"Offline. Changes are kept on this device and saved when the connection returns.":"Could not save to your account: "+(e.message||e)+". Changes are kept on this device.");}
   syBusy=false;if(syAgain){syAgain=false;dbPush();}
   if(view.s==="settings")render();

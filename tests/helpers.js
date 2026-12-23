@@ -9,12 +9,15 @@ class FileLoader extends jsdom.ResourceLoader {
   }
 }
 function mockDB(store, user) {
-  store.tables = store.tables || { content: [], word_progress: [], activity: [], user_settings: [] };
-  const pk = { content: ["key"], word_progress: ["user_id", "lang", "word"], activity: ["user_id", "lang", "kind", "key"], user_settings: ["user_id"] };
+  store.tables = store.tables || { content: [], word_progress: [], activity: [], user_settings: [], user_lines: [] };
+  const pk = { content: ["key"], word_progress: ["user_id", "lang", "word"], activity: ["user_id", "lang", "kind", "key"], user_settings: ["user_id"], user_lines: ["user_id", "lang", "id"] };
+  const missing = t => ({ data: null, error: { code: "PGRST205", message: "Could not find the table 'public." + t + "' in the schema cache" } });
   const T = store.tables;
   function builder(t) {
-    const f = []; let mode = "select", single = false, rng = null, order = null;
+    const f = []; let mode = "select", single = false, rng = null, order = null, vals = null;
     const run = () => {
+      if (!T[t]) return missing(t);
+      if (mode === "update") { T[t].filter(r => f.every(([k, v]) => r[k] === v)).forEach(r => Object.assign(r, vals)); return { data: null, error: null }; }
       let rows = T[t].filter(r => f.every(([k, v]) => r[k] === v));
       if (mode === "delete") { T[t] = T[t].filter(r => !rows.includes(r)); return { data: null, error: null }; }
       if (order) rows = rows.slice().sort((a, b) => String(a[order]).localeCompare(String(b[order])));
@@ -24,8 +27,8 @@ function mockDB(store, user) {
     };
     const b = {
       select() { return b; }, eq(k, v) { f.push([k, v]); return b; }, order(k) { order = k; return b; }, range(a, z) { rng = [a, z]; return b; },
-      maybeSingle() { single = true; return b; }, delete() { mode = "delete"; return b; },
-      upsert(rows) { (Array.isArray(rows) ? rows : [rows]).forEach(r => { const i = T[t].findIndex(x => pk[t].every(k => x[k] === r[k])); if (i >= 0) T[t][i] = { ...T[t][i], ...r }; else T[t].push({ ...r }); }); return Promise.resolve({ error: null }); },
+      maybeSingle() { single = true; return b; }, delete() { mode = "delete"; return b; }, update(v) { mode = "update"; vals = v; return b; },
+      upsert(rows) { if (!T[t]) return Promise.resolve(missing(t)); (Array.isArray(rows) ? rows : [rows]).forEach(r => { const i = T[t].findIndex(x => pk[t].every(k => x[k] === r[k])); if (i >= 0) T[t][i] = { ...T[t][i], ...r }; else T[t].push({ ...r }); }); return Promise.resolve({ error: null }); },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); }
     };
     return b;
