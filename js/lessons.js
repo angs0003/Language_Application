@@ -216,7 +216,7 @@ function glossHTML(l,tokens,hw,plain){
 function fitWords(){
   const tx=[...document.querySelectorAll(".gl .tk:not(.pu)>.tx")];
   tx.forEach(x=>{if(x.style.fontSize)x.style.fontSize="";});
-  tx.forEach(x=>{const r=x.querySelector("ruby"),b=x.parentNode,gl=x.closest(".gl");if(!r||!gl.clientWidth)return;
+  tx.forEach(x=>{const r=x.querySelector("ruby"),b=x.parentNode,gl=x.closest(".gl");if(!r||!gl.clientWidth||!b.clientWidth)return; // b.clientWidth is 0 for a hidden speaker name
     const st=getComputedStyle(b),room=Math.min(gl.clientWidth,b.clientWidth)-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);
     for(let n=0,w;n<3&&(w=r.getBoundingClientRect().width)>room+1;n++)x.style.fontSize=Math.max(14,Math.floor(parseFloat(getComputedStyle(x).fontSize)*room/w))+"px";});
 }
