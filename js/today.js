@@ -6,7 +6,10 @@
    items holds every list of the day, one after the other (s = the number of the list). ans[i] answers items[i]; items are answered in order.
    null means "I do not know". An item is stored by its key and looked up in S and the content each time, so a sync that replaces S is safe. */
 const TD_SIZE=10,TD_OTHERS=3,TD_DUE=3;
-function tdDate(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+const tdDay=d=>{const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;};
+function tdDate(){return tdDay(new Date());}
+/* A list dated more than 1 day after the date of this device comes from a wrong clock: it is replaced, and it does not win a sync. */
+function tdTooFar(date){const d=new Date(tdDate()+"T12:00:00");d.setDate(d.getDate()+1);return date>tdDay(d);}
 
 /* ---------- Content lookup ---------- */
 /* All travel phrases of one language in TRIP order: say (polite form) and hear lines, by their text. */
@@ -75,10 +78,10 @@ function tdSkipGone(l){
   if(changed)tdStore();
 }
 /* Returns S[l].today for the date of this device and makes the list when there is none or the stored list is from an earlier date.
-   A list from a later date (made on a device in another time zone) is kept. Returns null when there is nothing to do. */
+   A list dated 1 day later (made on a device in another time zone) is kept; a list dated further ahead is replaced. Returns null when there is nothing to do. */
 function tdEnsure(l){
   const date=tdDate();let t=S[l].today;
-  if(!t||t.d<date){
+  if(!t||t.d<date||tdTooFar(t.d)){
     const items=tdBuild(l,new Set()).map(x=>Object.assign(x,{s:1}));
     if(!items.length)return null;
     t=S[l].today={d:date,n:1,items,ans:[],u:Date.now()};tdStore();
@@ -110,7 +113,7 @@ const tdOpt=(text,reading,meaning)=>({text,reading:reading||"",meaning:meaning||
 /* One stored item with everything the screen shows, or null when its phrase, word or mistake no longer exists. */
 function tdResolve(l,t,i){
   const x=t.items[i],seed=t.d+"|"+i+"|"+x.type+"|"+x.key;
-  const r={i,k:x.k,key:x.key,type:x.type,list:x.s||1,rep:!!x.rep,answered:i<t.ans.length,answer:i<t.ans.length?t.ans[i]:undefined,text:"",reading:"",meaning:"",situation:"",options:[]};
+  const r={i,date:t.d,k:x.k,key:x.key,type:x.type,list:x.s||1,rep:!!x.rep,answered:i<t.ans.length,answer:i<t.ans.length?t.ans[i]:undefined,text:"",reading:"",meaning:"",situation:"",options:[]};
   if(x.k==="phr"){
     const P=tdPhrases(l),isSay=x.type==="learn"||x.type==="say",map=isSay?P.say:P.hear,e=map.get(x.key)||(isSay?P.hear:P.say).get(x.key);
     if(!e)return null;
@@ -152,10 +155,12 @@ function tdItems(l){
 }
 
 /* ---------- Answers ---------- */
-/* value: true (right), false (wrong) or null ("I do not know"); "seen" for a "learn" item. index must be the next unanswered item. Returns true when the answer was stored. */
-function tdAnswer(l,index,value){
+/* value: true (right), false (wrong) or null ("I do not know"); "seen" for a "learn" item. index must be the next unanswered item.
+   shown: the item ({date,key,type}) that was on the screen at the tap. A sync can replace the list, so an answer for another item is refused. Returns true when the answer was stored. */
+function tdAnswer(l,index,value,shown){
   const t=S[l].today;if(!t||index!==t.ans.length||index>=t.items.length)return false;
   const x=t.items[index];
+  if(shown&&(shown.date!==t.d||shown.key!==x.key||shown.type!==x.type))return false;
   if(x.type==="learn"?value!=="seen":!(value===true||value===false||value===null))return false;
   t.ans.push(value);t.u=Date.now();
   if(x.type!=="learn"){

@@ -59,18 +59,20 @@ function takeSettings(out,d,base){
 /* Daily list and phrase timing are merged on every pull, also when this device saved later than the database, so that no answer is lost:
    each phrase from the side with the newer u; the list of the later date; on the same date the one with more answers, then the newer u. */
 function mergeToday(out,d){
+  if(typeof normPhr!=="function"||typeof normToday!=="function")return;/* an older core.js from the offline cache */
+  const tooFar=x=>typeof tdTooFar==="function"&&tdTooFar(x.d);
   for(const l of ["zh","ja"]){
     const r=(d.per&&d.per[l])||{},s=out[l];
     for(const [k,e] of Object.entries(normPhr(r.phr)))if(!s.phr[k]||e.u>s.phr[k].u)s.phr[k]=e;
     const a=s.today,b=normToday(r.today);
-    if(b&&(!a||(b.d!==a.d?b.d>a.d:b.ans.length!==a.ans.length?b.ans.length>a.ans.length:b.u>a.u)))s.today=b;
+    if(b&&!tooFar(b)&&(!a||tooFar(a)||(b.d!==a.d?b.d>a.d:b.ans.length!==a.ans.length?b.ans.length>a.ans.length:b.u>a.u)))s.today=b;
   }
 }
 function mergeRemote(st,rw,ra,rs,rl,base){
   /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
   if(rl)epMerge(out,rl);
-  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);out.settings.home=normHome(out.settings.home);}
+  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);if(typeof normHome==="function")out.settings.home=normHome(out.settings.home);}
   if(rs&&rs.data)mergeToday(out,rs.data);
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
     const sv=(s.saved||[]).find(x=>x.w===r.word),su=sv?(sv.u||sv.t||1):0;
@@ -109,9 +111,11 @@ async function dbPullNow(){
     rw.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});ra.forEach(r=>{dbLast.a[aKey(r)]=1;});if(rs)dbLast.s=JSON.stringify(rs.data);
     dbPulled=true;
     dbMsg="Progress loaded from your account at "+new Date().toLocaleTimeString()+".";
+    if(dbCanMerge())render();/* at once: the screen must not show items of the replaced S while the lines load */
     await dbPullLines();
     if(dbCanMerge())render();
     await dbPush();
+    return true;
   }catch(e){dbMsg="Could not load progress from your account: "+(e.message||e)+". The copy on this device is used.";}
 }
 /* Episode lines in their own step: an error here (for example the table is not set up yet) is shown on the Episode lines screen and stops nothing else. */
@@ -179,7 +183,13 @@ async function dbSignOut(){
   for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
   dbOk=false;await dbPush();
   for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
-  if(!dbOk)return stay("The progress on this device could not be saved to your account. Check the internet connection, then tap Sign out again.");
+  const unsaved="The progress on this device could not be saved to your account. Check the internet connection, then tap Sign out again.";
+  if(!dbOk)return stay(unsaved);
+  /* Another device (for example with an older app version) may have replaced the settings row without fields that only this device has now,
+     and dbPush compares with what this device last saw. So the row is read again, and the push at the end of the pull writes what it lacks. */
+  const pulled=await dbPull();
+  for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
+  if(!pulled||!dbOk)return stay(unsaved);
   if(["zh","ja"].some(l=>Object.values(S[l].eplines||{}).some(x=>x.op&&x.op!=="del")))return stay("Some episode lines are only on this device, and sign out would delete them."+(epDb.msg?" "+epDb.msg:""));
   let error;try{error=((await DB.auth.signOut())||{}).error;}catch(e){error=e;}
   if(error)return stay("The sign out did not reach the database. Check the internet connection, then tap Sign out again.");

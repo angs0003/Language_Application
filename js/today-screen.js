@@ -35,8 +35,8 @@ function tdAutoRead(l){
 /* ---------- Taps ---------- */
 /* A second tap directly after an answer would answer the next item: taps are ignored for TD_LOCK_MS. An error shows the tabs. */
 const tdTap=fn=>e=>{if(Date.now()-tdLock<TD_LOCK_MS)return;try{fn(e);}catch(x){tdFail(x);}};
-function tdPick(l,i,value){
-  if(!tdAnswer(l,i,value)){render();return;}
+function tdPick(l,it,value){
+  if(!tdAnswer(l,it.i,value,it)){render();return;}
   tdLock=Date.now();
   if(value!=="seen")buzz(value===true?30:[40,60,40]);
   render();
@@ -68,14 +68,14 @@ const tdKind=it=>it.type==="learn"?"You say":it.type==="say"?"Choose what you sa
   :it.type==="word"?"Word. What does it mean?":it.type==="saved"?"Your saved word. What does it mean?":it.mk==="blank"?"Choose the missing word":"A mistake from before";
 function tdOpts(l,it){
   const target=it.type==="say"||it.mk==="blank"||(it.mk==="gram"&&!it.plain);
-  return `<div class="stack tdopts">${it.options.map(o=>`<button class="opt tdopt" data-a="${A(tdTap(()=>tdPick(l,it.i,o.ok)))}">${target?tdLang(l,o.text,"cjk2")+(S.settings.showReading&&o.reading?`<span class="tr2">${esc(o.reading)}</span>`:""):esc(it.mk==="gram"?o.text:o.meaning)}</button>`).join("")}</div>${uiBtn("I do not know",tdTap(()=>tdPick(l,it.i,null)),"link")}`;
+  return `<div class="stack tdopts">${it.options.map(o=>`<button class="opt tdopt" data-a="${A(tdTap(()=>tdPick(l,it,o.ok)))}">${target?tdLang(l,o.text,"cjk2")+(S.settings.showReading&&o.reading?`<span class="tr2">${esc(o.reading)}</span>`:""):esc(it.mk==="gram"?o.text:o.meaning)}</button>`).join("")}</div>${uiBtn("I do not know",tdTap(()=>tdPick(l,it,null)),"link")}`;
 }
 function tdNow(l,it){
   const sp=tdSpeech(l,it),note=`<p class="tdnote" id="tdnote" role="status" ${tdMute?"":"hidden"}>${TD_NO_SOUND}</p>`;
   let mid="",foot="";
   if(it.type==="learn"){
     mid=`${tdText(l,it,true)}${tdRead(it.reading)}<p class="tdmean">${esc(it.meaning)}</p>`;
-    foot=`<div class="tdrow">${uiBtn("Listen",tdTap(()=>tdSpeak(sp,l)),"sec")}${uiBtn("Next",tdTap(()=>tdPick(l,it.i,"seen")),"pri")}</div>`;
+    foot=`<div class="tdrow">${uiBtn("Listen",tdTap(()=>tdSpeak(sp,l)),"sec")}${uiBtn("Next",tdTap(()=>tdPick(l,it,"seen")),"pri")}</div>`;
   }else{
     if(it.type==="say")mid=`<p class="tdq">${esc(it.meaning)}</p>`;
     else if(it.type==="listen")mid=`${tdPlay(l,sp,"Listen","tdbig")}${view.tdShow===it.i?tdText(l,it,false)+tdRead(it.reading):uiBtn("Show the text",tdTap(()=>{view.tdShow=it.i;render();}),"link")}`;

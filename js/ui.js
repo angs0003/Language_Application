@@ -218,8 +218,9 @@ function recsHTML(l,ctx){
 }
 /* ---------- Start screen: the list of today (js/today-screen.js) or the tabs ---------- */
 let tdBroken=false,tdFromTabs=false;/* tdFromTabs: the learner opened the tabs from the menu, so “home” is a tab screen until “Today’s list” */
-const tdAvailable=()=>!tdBroken&&typeof tdState==="function"&&typeof screenToday==="function";
-const tdWanted=()=>(window.LS_HOME||S.settings.home||TD_DEFAULT)==="list";/* window.LS_HOME is set by the tests */
+/* The typeof checks: the offline cache can hold an older core.js than ui.js. The tabs are shown then. */
+const tdAvailable=()=>!tdBroken&&typeof TD_DEFAULT==="string"&&typeof tdState==="function"&&typeof screenToday==="function";
+const tdWanted=()=>(window.LS_HOME||S.settings.home||(typeof TD_DEFAULT==="string"?TD_DEFAULT:"tabs"))==="list";/* window.LS_HOME is set by the tests */
 const listHome=()=>tdAvailable()&&tdWanted();
 function openToday(){tdFromTabs=false;libSec=null;noteText="";view={s:"today"};render();}
 function openFromMenu(k){tdFromTabs=true;noteText="";if(k==="settings"){tdFromTabs=false;view={s:"settings"};render();window.scrollTo(0,0);}else setTab(k);}

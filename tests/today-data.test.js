@@ -104,12 +104,12 @@ const PLAY_ALL = `window.playAll=function(l,f){let n=0;for(;;){const s=tdState(l
   const ph = (b, u) => ({ b, d: 0, u });
   for (const [localAt, base] of [[1000, false], [9000, false], [1000, true]]) {
     const where = base ? " (first pull)" : localAt > 5000 ? " (this device saved later)" : " (database saved later)";
-    let m = merge({ ja: { phr: { x: ph(1, 20), y: ph(1, 10) }, today: day("2030-01-01", [true, true], 1) } }, { ja: { phr: { x: ph(2, 10), y: ph(3, 20), z: ph(4, 1) }, today: day("2030-01-01", [false], 9) } }, localAt, base);
+    let m = merge({ ja: { phr: { x: ph(1, 20), y: ph(1, 10) }, today: day("2026-01-01", [true, true], 1) } }, { ja: { phr: { x: ph(2, 10), y: ph(3, 20), z: ph(4, 1) }, today: day("2026-01-01", [false], 9) } }, localAt, base);
     check(m.ja.phr.x.b === 1 && m.ja.phr.y.b === 3 && m.ja.phr.z.b === 4, "each phrase comes from the newer side" + where);
     check(m.ja.today.ans.length === 2, "on the same date the list with more answers stays" + where);
-    m = merge({ ja: { today: day("2030-01-01", [true, true], 9) } }, { ja: { today: day("2030-01-02", [], 1) } }, localAt, base);
-    check(m.ja.today.d === "2030-01-02", "the later date wins" + where);
-    m = merge({ ja: { today: day("2030-01-01", [true], 1) } }, { ja: { today: day("2030-01-01", [false], 2) } }, localAt, base);
+    m = merge({ ja: { today: day("2026-01-01", [true, true], 9) } }, { ja: { today: day("2026-01-02", [], 1) } }, localAt, base);
+    check(m.ja.today.d === "2026-01-02", "the later date wins" + where);
+    m = merge({ ja: { today: day("2026-01-01", [true], 1) } }, { ja: { today: day("2026-01-01", [false], 2) } }, localAt, base);
     check(m.ja.today.ans[0] === false, "with the same number of answers the newer list wins" + where);
   }
 

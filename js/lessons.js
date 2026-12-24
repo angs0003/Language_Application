@@ -10,7 +10,7 @@ document.addEventListener("change",e=>{if(e.target.id==="lvl"){LVSEL[S.lang]=+e.
 document.addEventListener("input",e=>{if(e.target.id==="vsearch"){const q=e.target.value.trim().toLowerCase();document.querySelectorAll("#vlist li").forEach(li=>{li.style.display=!q||li.dataset.s.includes(q)?"":"none";});return;}if(e.target.id==="tin"&&view.q){view.q.input=e.target.value;const nb=document.getElementById("nextbtn");if(nb)nb.disabled=!canCheck(view.q);}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("callout")){const b=closeCallout();if(b&&document.contains(b))b.focus();return;}if(view.sheet){closeSheet();return;}}if(e.key==="Enter"&&e.target.id==="tin"&&view.q&&canCheck(view.q)){checkQ(view.q);render();}});
 
-function goHome(){try{playTok++;speechSynthesis.cancel();}catch(e){}const list=listHome()&&!tdFromTabs;if(list)libSec=null;view=list?{s:"today"}:libSec?{s:"lib",sec:libSec}:{s:"home"};noteText="";render();if(!list)window.scrollTo(0,0);}
+function goHome(){try{playTok++;speechSynthesis.cancel();}catch(e){}const list=typeof listHome==="function"&&listHome()&&!tdFromTabs;/* an older ui.js from the offline cache has no list */if(list)libSec=null;view=list?{s:"today"}:libSec?{s:"lib",sec:libSec}:{s:"home"};noteText="";render();if(!list)window.scrollTo(0,0);}
 function setLang(l){S.lang=l;save();goHome();}
 /* System Back (the Android back gesture or button, the browser back button): while a screen that is not a tab screen is open, one history entry is pushed.
    Going back then fires popstate and runs the same Back as the bottom bar (or goes to the tab screen). On a tab screen there is no extra entry, so Back leaves the app. */
@@ -562,6 +562,7 @@ function screenReview(){
 /* Settings */
 /* "Start screen": the one-page list of today or the four tabs (S.settings.home). */
 function startCard(){
+  if(typeof TD_DEFAULT!=="string"||typeof listHome!=="function")return "";
   return uiCard(`<h2>Start screen</h2><p class="small muted">“One page” shows the list of today. “Tabs” shows Learn, Practise, Listen and Travel.</p>${uiSeg([["list","One page"],["tabs","Tabs"]],(S.settings.home||TD_DEFAULT),k=>{S.settings.home=k;if(k==="list")tdFromTabs=false;save();render();})}`);
 }
 /* Device check lines about the offline copy of the lessons (window.LS_STORE is set in js/loader.js; absent when the content is bundled). */
