@@ -70,10 +70,11 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
   const e2 = JSON.parse(W.eval(`JSON.stringify(S.ja.eplines["${second}"])`));
   check(e2.b === 1 && e2.d > Date.now() + 86000000 && e2.d < Date.now() + 86500000, "Show it again tomorrow brings the line back in one day, not in the same session");
   check(M().includes("Session finished") && M().includes("1 understood"), "the session ends with a summary");
-  check(M().includes("1 line comes back tomorrow.") && M().includes("The others come back later"), "the summary names the line for tomorrow and the others");
+  check(M().includes("1 line comes back tomorrow.") && M().includes("The other line comes back later"), "the summary names the line for tomorrow and the other line");
+  check(W.eval("[epLaterText(1,0),epLaterText(3,0),epLaterText(3,1),epLaterText(3,2),epLaterText(2,2)].join('|')") === "The line comes back later, at longer gaps.|The lines come back later, at longer gaps.|The other lines come back later, at longer gaps.|The other line comes back later, at longer gaps.|", "the later text names the lines exactly: one, all, the other lines, the other line, or none");
   W.eval(`S.ja.eplines={l3:${JSON.stringify(seed("l3"))}};save();epStart()`);
   click("Continue"); click("Continue"); click("Show it again tomorrow");
-  check(M().includes("1 line comes back tomorrow.") && !M().includes("The others"), "when every line comes back tomorrow, the summary does not mention other lines");
+  check(M().includes("1 line comes back tomorrow.") && !M().includes("back later"), "when every line comes back tomorrow, the summary does not mention other lines");
   W.eval("window.__st=0;window.__v={rec:{recording:true,mr:{stop(){window.__st=1;}},url:null}};epStopRec(window.__v)");
   check(W.eval("window.__st")===1 && W.eval("window.__v.rec")===null, "leaving the Say step stops a running recording");
   W.eval("window.__w={phase:'say',rec:null};view=window.__w;window.__tok=(epStopRec(window.__w),window.__w.recTok)");

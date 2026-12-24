@@ -151,13 +151,15 @@ function epNext(v,ok){
   v.k++;v.phase="hear";v.heardTry="";v.msg="";render();window.scrollTo(0,0);
   const n=epCur(v);if(n&&S.settings.autoRead!==false)epSay(n.heard);
 }
+/* The lines not marked for tomorrow come back later; the text names them exactly (none when every line comes back tomorrow). */
+function epLaterText(n,again){const k=n-again;if(k<=0)return "";return (again?(k===1?"The other line comes":"The other lines come"):(k===1?"The line comes":"The lines come"))+" back later, at longer gaps.";}
 function screenEpSession(){
   const v=view,n=v.items.length,x=epCur(v);
   const r={row:"title",title:"Episode lines",back:{label:"Back",fn:()=>epLeave(v,openEpList)},main:""};
   if(!n){r.prog="";r.main=uiCard(`<h2>No lines are ready</h2><p style="margin:0">Capture lines from an episode first. renhome prepares them, then they appear here.</p>`);r.next={label:"Capture a line",fn:()=>openEpCapture()};return r;}
   if(v.k>=n||!x){
     r.prog=`<div class="ptext">Session finished</div><div class="bar"><i style="width:100%"></i></div>`;r.back={label:"Back",dis:true};
-    r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+(v.again===1?" comes":" come")+" back tomorrow. ":""}${v.again<n?"The others come back later, at longer gaps.":""}</p>`,"tint");
+    r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+(v.again===1?" comes":" come")+" back tomorrow. ":""}${epLaterText(n,v.again)}</p>`,"tint");
     r.next={label:"Back to Listen",fn:()=>setTab("listen")};return r;
   }
   const step=v.phase==="hear"?1:v.phase==="say"?2:3;
