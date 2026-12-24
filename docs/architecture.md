@@ -37,11 +37,12 @@ Moved from CLAUDE.md section 5 (features are in docs/features/).
 - Start-up `dbPull()`: reads all three tables and merges with `mergeRemote`: settings from the newer side,
   each word from the newer side (timestamp `u` on srs and saved entries), activity as a union.
 - `mergeToday` (js/sync.js) merges `phr` and `today` on every pull: each phrase from the side with the newer `u`; the list of the later date; on the same date the list with more answers, then the newer `u`. A list dated more than 1 day ahead of this device (`tdTooFar`) does not win.
+- The language: `mergeLang` runs on every pull, the later `settings.langChosen` wins, and without a choice the device date decides (docs/features/today.md). Before a settings row is written, `keepChoice` reads the row and keeps a later choice from another device.
 - **Any new progress field must be added to `stateRows` and `mergeRemote`, and to `normalize()`.**
 
 ### State, rendering and features
 - `S`: `{v:1, updatedAt, lastActive, lang, tab, settings:{...}, zh:{...}, ja:{...}}`. Per language: `placed, srs{word:{b,d,u,lp}},
-  gi, grDone[], lc, lst, chRead[], tripDone{}, tripOpen{}, podDone{}, hist[], lastLesson[], saved[], videos[], mis[], phr{phrase:{b,d,u,lp}}, today{d,n,items,ans,u}` (or null). `settings.home` is `"list"`, `"tabs"` or `""` (the default `TD_DEFAULT`, js/core.js). Saved entries and `ja.kana`/`ja.kanji` entries also carry `lp` (lapses).
+  gi, grDone[], lc, lst, chRead[], tripDone{}, tripOpen{}, podDone{}, hist[], lastLesson[], saved[], videos[], mis[], phr{phrase:{b,d,u,lp}}, today{d,n,items,ans,u}` (or null). `settings.home` is `"list"`, `"tabs"` or `""` (the default `TD_DEFAULT`, js/core.js). Saved entries and `ja.kana`/`ja.kanji` entries also carry `lp` (lapses). `settings.langChosen` is the time when the user chose a language (0 = never).
   Always load through `normalize()`. Call `save()` after any change.
 - `render()` (js/ui.js) calls one `screenX()` per view (`view.s`): `home, lesson, place, review, test, settings, theme, gram, story,
   trip, pod, cards, casual, today`. Each returns `{row, title, prog, main, back:{label,fn,dis}, next:{label,fn,dis}, exit}`, except `screenToday`, which returns `{today:true, main, bar, sheet, back, after}`: `render()` hides the top bar and the tab bar and puts `bar` in the bottom bar.

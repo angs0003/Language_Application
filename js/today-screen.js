@@ -145,10 +145,11 @@ function screenToday(){
   return {today:true,main,bar,sheet:v.tdMenu?tdMenuHTML():"",back:v.tdMenu?{fn:()=>tdMenu(false)}:null,
     after:()=>{if(v.tdKey!==key){v.tdKey=key;tdBottom();}else{const n=document.querySelector(".td-list");if(n)n.scrollTop=keep;}}};
 }
-/* An app that stays open overnight: when it is shown again, a list from an earlier date is replaced. */
+/* An app that stays open overnight: when it is shown again, a list from an earlier date is replaced, and the date-based default language is applied. */
 function tdNewDay(){
   if(document.visibilityState==="hidden"||view.s!=="today")return;
-  const t=S[S.lang].today;if(t&&t.d<tdDate()){view.tdShow=undefined;render();}
+  const changed=typeof applyDateLang==="function"&&applyDateLang(S),t=S[S.lang].today;
+  if(changed||(t&&t.d<tdDate())){view.tdShow=undefined;render();}
 }
 document.addEventListener("visibilitychange",tdNewDay);
 window.addEventListener("pageshow",tdNewDay);

@@ -57,6 +57,7 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tests/today-data.test.js` | Daily list data: composition, answers, repeat, “Do 10 more”, new day, bad data, two devices, app files listed for offline use. |
 | `tests/today.test.js` | The screen “Today’s list”: every item answered by taps in both languages, reload, double tap, menu and return, setting “Start screen”, fallback to the tabs. |
 | `tests/today-review.test.js` | Daily list regressions: a sync during an open list, a settings row from an older app version, mixed offline cache files, a list dated in the future. |
+| `tests/default-language.test.js` | Date-based default language, a chosen language stays, two devices. |
 | `tests/phone/today.spec.js` | Phone and tablet tests of “Today’s list”: layouts, long options, word taps, System Back, fallback, offline reload, time of the first screen and of a tap. |
 | `tests/features.test.js` | Player, My words (filters, search, 4 practice modes), Mistakes practice and video player (speed, section loop, synced subtitles). |
 | `tests/review-timing.test.js` | Lapse counting, shorter gap after 2 lapses, kSet early practice, gradeCard on saved words, normalize of `lp`, sync of `lapses` and `saved_lapses` (stateRows, mergeRemote, cmpW, two devices). |

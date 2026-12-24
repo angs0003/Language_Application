@@ -24,7 +24,7 @@ const DAY=864e5, INTERVAL=[0,1,2,4,8,16];
 /* ---------- State and saving ---------- */
 const KEY="language-steps-v1";
 const blank=()=>({placed:false,unit:0,done:[],srs:{},custom:[],gen:{},gi:0,ref:{},lc:0,chRead:[],talkDone:{},tripDone:{},tripOpen:{},podDone:{},hist:[],lst:0,lastLesson:[],saved:[],videos:[],videosWatched:{},kana:{},kanji:{},mis:[],real:{},casualDone:{},resume:null,eplines:{},epLast:null,phr:{},today:null});
-const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true,home:"",colours:"dark"};
+const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true,home:"",colours:"dark",langChosen:0};
 /* The start screen when the setting “Start screen” was not chosen: "list" (the one-page list of today) or "tabs". */
 const TD_DEFAULT="list";
 /* Daily list data (js/today.js). Both functions remove bad data; they are also used for data from the database (js/sync.js). */
@@ -47,11 +47,19 @@ function normToday(t){
   t.items.forEach(x=>{if("x" in x&&!isMisCopy(x.x))delete x.x;});
   return t;
 }
+/* Date-based default language: Chinese up to and including 2027-01-31 (device date), Japanese from 2027-02-01.
+   settings.langChosen is the time when the user chose a language (0 = never); a chosen language is never replaced by the date.
+   Tests set window.LS_KEEP_LANG to switch the date default off (the stored language is kept). */
+const JA_DEFAULT_FROM=new Date(2027,1,1).getTime();
+function dateLang(){return window.LS_KEEP_LANG||Date.now()<JA_DEFAULT_FROM?"zh":"ja";}
+/* Sets the default language when none was chosen; true when S.lang changed. It does not save, so S.updatedAt stays as it is. */
+function applyDateLang(st){if(window.LS_KEEP_LANG||st.settings.langChosen)return false;const l=dateLang();if(st.lang===l)return false;st.lang=l;return true;}
 const normHome=h=>h==="list"||h==="tabs"?h:"";/* "" is the default of the app */
 const normColours=c=>c==="light"||c==="phone"?c:"dark";
-function normalize(d){const s={v:1,updatedAt:d.updatedAt||0,lang:d.lang==="ja"?"ja":"zh",tab:d.tab||"path",lastActive:d.lastActive||0,settings:Object.assign({},DEF,d.settings||{}),zh:Object.assign(blank(),d.zh||{}),ja:Object.assign(blank(),d.ja||{})};for(const l of ["zh","ja"])if(!s[l].real||typeof s[l].real!=="object"||Array.isArray(s[l].real))s[l].real={};for(const l of ["zh","ja"])if(!s[l].casualDone||typeof s[l].casualDone!=="object"||Array.isArray(s[l].casualDone))s[l].casualDone={};const okLp=e=>{if(e&&typeof e==="object"&&"lp"in e&&!(Number.isInteger(e.lp)&&e.lp>=0))delete e.lp;};for(const l of ["zh","ja"]){Object.values(s[l].srs||{}).forEach(okLp);(s[l].saved||[]).forEach(okLp);if(l==="ja")for(const k of ["kana","kanji"])Object.values(s.ja[k]||{}).forEach(okLp);}for(const l of ["zh","ja"])if(!s[l].resume||typeof s[l].resume!=="object"||!Array.isArray(s[l].resume.words))s[l].resume=null;for(const l of ["zh","ja"]){const e=s[l].eplines;if(!e||typeof e!=="object"||Array.isArray(e))s[l].eplines={};else for(const k of Object.keys(e)){const x=e[k];if(!x||typeof x!=="object"||typeof x.heard!=="string"){delete e[k];continue;}okLp(x);}if(!s[l].epLast||typeof s[l].epLast!=="object")s[l].epLast=null;}for(const l of ["zh","ja"]){s[l].phr=normPhr(s[l].phr);s[l].today=normToday(s[l].today);}s.settings.home=normHome(s.settings.home);s.settings.colours=normColours(s.settings.colours);return s;}
+function normalize(d){const s={v:1,updatedAt:d.updatedAt||0,lang:d.lang==="ja"||d.lang==="zh"?d.lang:dateLang(),tab:d.tab||"path",lastActive:d.lastActive||0,settings:Object.assign({},DEF,d.settings||{}),zh:Object.assign(blank(),d.zh||{}),ja:Object.assign(blank(),d.ja||{})};for(const l of ["zh","ja"])if(!s[l].real||typeof s[l].real!=="object"||Array.isArray(s[l].real))s[l].real={};for(const l of ["zh","ja"])if(!s[l].casualDone||typeof s[l].casualDone!=="object"||Array.isArray(s[l].casualDone))s[l].casualDone={};const okLp=e=>{if(e&&typeof e==="object"&&"lp"in e&&!(Number.isInteger(e.lp)&&e.lp>=0))delete e.lp;};for(const l of ["zh","ja"]){Object.values(s[l].srs||{}).forEach(okLp);(s[l].saved||[]).forEach(okLp);if(l==="ja")for(const k of ["kana","kanji"])Object.values(s.ja[k]||{}).forEach(okLp);}for(const l of ["zh","ja"])if(!s[l].resume||typeof s[l].resume!=="object"||!Array.isArray(s[l].resume.words))s[l].resume=null;for(const l of ["zh","ja"]){const e=s[l].eplines;if(!e||typeof e!=="object"||Array.isArray(e))s[l].eplines={};else for(const k of Object.keys(e)){const x=e[k];if(!x||typeof x!=="object"||typeof x.heard!=="string"){delete e[k];continue;}okLp(x);}if(!s[l].epLast||typeof s[l].epLast!=="object")s[l].epLast=null;}for(const l of ["zh","ja"]){s[l].phr=normPhr(s[l].phr);s[l].today=normToday(s[l].today);}s.settings.home=normHome(s.settings.home);s.settings.colours=normColours(s.settings.colours);if(!isTime(s.settings.langChosen))s.settings.langChosen=0;return s;}
 let S=normalize({});
 try{const t=localStorage.getItem(KEY);if(t){const d=JSON.parse(t);if(d&&d.v===1)S=normalize(d);}}catch(e){}
+applyDateLang(S);
 let dbRef=null,dbBusy=false,dbPending=false,storeWhere="this browser";
 const CKEY="ls-c:",C={};let dbCol=null,previewStore=false,pvT=null,pcT=null;
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(CKEY)){try{C[k.slice(CKEY.length)]=JSON.parse(localStorage.getItem(k));}catch(e){}}}}catch(e){}
@@ -60,7 +68,7 @@ function cset(k,v){C[k]=v;try{localStorage.setItem(CKEY+k,JSON.stringify(v));}ca
   if(previewStore){clearTimeout(pcT);pcT=setTimeout(()=>{try{window.storage.set("content",JSON.stringify(C),false).catch(()=>{});}catch(e){}},500);}}
 async function initPreview(){
   if(PUB||!window.storage)return;
-  try{const r=await window.storage.get("state",false);if(r&&r.value){const d=JSON.parse(r.value);if(d&&d.v===1&&(d.updatedAt||0)>S.updatedAt)S=normalize(d);}}catch(e){}
+  try{const r=await window.storage.get("state",false);if(r&&r.value){const d=JSON.parse(r.value);if(d&&d.v===1&&(d.updatedAt||0)>S.updatedAt){S=normalize(d);applyDateLang(S);}}}catch(e){}
   try{const r=await window.storage.get("content",false);if(r&&r.value)Object.assign(C,JSON.parse(r.value));}catch(e){}
   previewStore=true;storeWhere="this chat preview";render();
 }
@@ -80,7 +88,7 @@ async function initDb(){
     if(snap.exists){
       const d=snap.data();
       if(d&&typeof d.json==="string"&&(d.updatedAt||0)>S.updatedAt&&(view.s==="home"||view.s==="settings")){
-        const n=JSON.parse(d.json); if(n&&n.v===1){S=normalize(n);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+        const n=JSON.parse(d.json); if(n&&n.v===1){S=normalize(n);applyDateLang(S);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
       }
     } else if(S.updatedAt){dbSave();}
     render();

@@ -11,7 +11,7 @@ document.addEventListener("input",e=>{if(e.target.id==="vsearch"){const q=e.targ
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("callout")){const b=closeCallout();if(b&&document.contains(b))b.focus();return;}if(view.sheet){closeSheet();return;}}if(e.key==="Enter"&&e.target.id==="tin"&&view.q&&canCheck(view.q)){checkQ(view.q);render();}});
 
 function goHome(){try{playTok++;speechSynthesis.cancel();}catch(e){}const list=typeof listHome==="function"&&listHome()&&!tdFromTabs;/* an older ui.js from the offline cache has no list */if(list)libSec=null;view=list?{s:"today"}:libSec?{s:"lib",sec:libSec}:{s:"home"};noteText="";render();if(!list)window.scrollTo(0,0);}
-function setLang(l){S.lang=l;save();goHome();}
+function setLang(l){S.lang=l;S.settings.langChosen=Date.now();save();goHome();}/* only for a tap on a language control */
 /* System Back (the Android back gesture or button, the browser back button): while a screen that is not a tab screen is open, one history entry is pushed.
    Going back then fires popstate and runs the same Back as the bottom bar (or goes to the tab screen). On a tab screen there is no extra entry, so Back leaves the app. */
 /* Chrome skips history entries that a page adds without a tap, so one entry pushed inside the back handler is skipped by the next swipe and the app closes.
