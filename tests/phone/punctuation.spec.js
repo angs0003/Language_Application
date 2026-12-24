@@ -19,6 +19,17 @@ const addMeasure = (page, width) => page.evaluate(vw => {
   const CLOSE = /^[。、，,.!?！？：；:;」』”）)…]+$/, OPEN = /^[「『“（(]+$/;
   const text = el => { const c = el.querySelector(".tx").cloneNode(true); c.querySelectorAll("rt").forEach(e => e.remove()); return c.textContent; };
   const p = window.punct = { sentences: 0, breaks: 0, bad: [] };
+  /* The number of lines the characters of a word use (furigana left out). */
+  const lines = window.lines = el => {
+    const w = document.createTreeWalker(el.querySelector(".tx"), NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.closest("rt") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const tops = []; let n;
+    while ((n = w.nextNode())) for (let i = 0; i < n.length; i++) {
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1);
+      const b = r.getClientRects()[0];
+      if (b && !tops.some(t => Math.abs(t - b.top) < b.height / 2)) tops.push(b.top);
+    }
+    return tops.length;
+  };
   /* sentencesOnly: the theme page is wider than the screen on some themes because of its word list (not a sentence), so only its sentences are measured. */
   p.measure = (where, sentencesOnly) => {
     const wide = sentencesOnly ? 0 : document.documentElement.scrollWidth - vw;
@@ -33,6 +44,16 @@ const addMeasure = (page, width) => page.evaluate(vw => {
         const b = el.getBoundingClientRect();
         if (b.left < Math.max(0, box.left - hang) - 1 || b.right > Math.min(vw, box.right + hang) + 1) p.bad.push(`${where}: “${text(el)}” goes past the edge (${sentence})`);
         if (el.scrollWidth > el.clientWidth + 1) p.bad.push(`${where}: “${text(el)}” is wider than its button (${sentence})`);
+        /* A word whose own width fits the sentence is on one line (the group uses --hang for its mark). Not for a word with two marks: they can be wider than --hang. */
+        const group = el.parentElement;
+        if (!el.classList.contains("pu") && group.classList.contains("tkg") && group.querySelectorAll(":scope>.pu").length === 1 && lines(el) > 1) {
+          const one = el.querySelector(".tx").cloneNode(true);
+          one.style.cssText += ";position:absolute;white-space:nowrap";
+          el.appendChild(one);
+          const own = one.getBoundingClientRect().width + parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight);
+          one.remove();
+          if (own <= gl.clientWidth) p.bad.push(`${where}: “${text(el)}” is on ${lines(el)} lines although it fits the sentence width (${Math.round(own)} of ${gl.clientWidth} px)`);
+        }
         if (!i || b.top < tks[i - 1].getBoundingClientRect().bottom - 2) return; // same line as the word before
         p.breaks++;
         if (CLOSE.test(text(el))) p.bad.push(`${where}: a line starts with “${text(el)}” (${sentence})`);
@@ -79,7 +100,11 @@ const addMarks = page => page.evaluate(() => {
         const name = `${where}: “${mark}” and “${word.length ? tks[k].querySelector(".tx").textContent : ""}”`;
         p.checked++;
         if (!sameLine(m, c)) p.bad.push(`${name} are not on the same line`);
-        const gap = closing ? m.left - Math.max(c.right, ruby ? ruby.right - 1 : 0) : Math.min(c.left, ruby ? ruby.left + 1 : c.left) - m.right;
+        /* a one-line word stays centred in its button (over its reading, or in the 44 px width): the mark is then beside the button */
+        const button = tks[k].getBoundingClientRect(), style = getComputedStyle(tks[k]), one = lines(tks[k]) === 1;
+        const right = Math.max(c.right, ruby ? ruby.right - 1 : 0, one ? button.right - parseFloat(style.paddingRight) : 0);
+        const left = Math.min(c.left, ruby ? ruby.left + 1 : c.left, one ? button.left + parseFloat(style.paddingLeft) : c.left);
+        const gap = closing ? m.left - right : left - m.right;
         if (gap < -6 || (neighbour && gap > 8 && !(!closing && S.settings.gloss))) p.bad.push(`${name}: the gap is ${Math.round(gap)} px`);
         if (frame) { const f = frame.getBoundingClientRect(), ink = m.left + m.width * INK(mark); if (ink > f.right - 0.5 || m.left + m.width * (1 - INK(mark)) < f.left + 0.5) p.bad.push(`${name}: the mark reaches over the frame`); }
         if (play) { const b = play.getBoundingClientRect(); if (m.left + m.width * INK(mark) > b.left + 2 && m.left < b.right && m.top < b.bottom && m.bottom > b.top) p.bad.push(`${name}: the mark is over the play button`); }
@@ -198,6 +223,79 @@ for (const lang of ["ja", "zh"]) {
       return punct.bad;
     });
     expect(bad).toEqual([]);
+    expect(errors, "script errors").toEqual([]);
+  });
+}
+
+/* The mark beside a word does not take the tap: at every point across the width of the word button, the tap goes to that button. The story reader and
+   Today’s list keep their 44 px width. */
+for (const lang of ["ja", "zh"]) for (const narrow of [false, true]) {
+  test(`${lang} the whole width of a word button can be tapped, ${narrow ? "360 px" : "phone width"}`, async ({ page }) => {
+    test.setTimeout(240000);
+    if (narrow) await page.setViewportSize({ width: 360, height: 740 });
+    const errors = await openApp(page, lang);
+    const r = await page.evaluate(async () => {
+      const bad = []; let checked = 0, min = 999;
+      const tap = where => {
+        document.querySelectorAll("#main .tkg>button.tk").forEach(b => {
+          b.scrollIntoView({ block: "center" });
+          const box = b.getBoundingClientRect(), y = box.top + box.height / 2;
+          let width = 0;
+          for (let x = box.left + 0.5; x < box.right; x++) if (b.contains(document.elementFromPoint(x, y))) width++;
+          checked++; min = Math.min(min, width);
+          if (width < Math.floor(box.width) || (b.closest(".brow, .td") && width < 43.5)) bad.push(`${where}: “${b.textContent}” can be tapped on ${width} of ${Math.round(box.width)} px`);
+        });
+      };
+      for (let i = 0; chapter(S.lang, i); i++) { openChapter(i); view.shown = chapter(S.lang, i).lines.length; render(); await 0; tap("chapter " + i); }
+      view = { s: "today" }; render();
+      for (let k = 0; k < 30; k++) { const s = tdState(S.lang); if (s.done) break; const it = tdItems(S.lang)[s.next]; tdAnswer(S.lang, s.next, it.type === "learn" ? "seen" : true); render(); }
+      await 0; tap("today list");
+      /* opening and closing marks in Today’s list and in a story bubble */
+      const tokens = [["「", "", ""], ["は", "wa", "x"], ["」", "", ""], ["。", "", ""], ["（", "", ""], ["の", "no", "x"], ["）", "", ""]];
+      for (const [name, html] of [["today list", g => `<div class="td"><div class="tdtx">${g}</div></div>`], ["story bubble", g => `<div class="brow"><div class="bubble"><div class="bt">${g}</div></div></div>`]]) {
+        document.querySelector("#main").innerHTML = html(glossHTML(S.lang, tokens, [])); await 0; tap(name + ", opening marks");
+      }
+      return { checked, min, count: bad.length, bad: bad.slice(0, 8) };
+    });
+    console.log(`${lang} ${page.viewportSize().width} px: ${r.checked} word buttons, smallest tappable width ${r.min} px`);
+    expect(r.checked).toBeGreaterThan(100);
+    expect(r.bad, `${r.count} problem(s)`).toEqual([]);
+    expect(errors, "script errors").toEqual([]);
+  });
+}
+
+/* With readings under the words, a word on one line is centred over its reading and its meaning. */
+for (const lang of ["ja", "zh"]) {
+  test(`${lang} words are centred over their readings`, async ({ page }) => {
+    test.setTimeout(240000);
+    const errors = await openApp(page, lang);
+    await addMeasure(page, page.viewportSize().width); // for window.lines
+    const r = await page.evaluate(async () => {
+      S.settings.gloss = true;
+      const bad = []; let checked = 0, max = 0;
+      const centre = e => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; };
+      const check = where => document.querySelectorAll("#main .gl button.tk").forEach(b => {
+        if (!b.getClientRects().length || lines(b) > 1) return;
+        b.querySelectorAll(":scope>.tr, :scope>.tm").forEach(under => {
+          if (!under.textContent) return;
+          const off = Math.abs(centre(b.querySelector(".tx")) - centre(under));
+          checked++; max = Math.max(max, off);
+          if (off > 3) bad.push(`${where}: “${b.querySelector(".tx").textContent}” is ${Math.round(off)} px off the centre`);
+        });
+      });
+      for (let i = 0; i < TRIP[S.lang].length; i++) {
+        openTrip(i); for (const tt of ["hear", "say"]) { view.tt = tt; render(); await 0; check("situation " + i + " " + tt); }
+        openPlayer("trip", i); for (let k = 0; k < view.lines.length; k++) { view.idx = k; render(); await 0; check("travel player " + i + " line " + k); }
+      }
+      for (let i = 0; chapter(S.lang, i); i += 10) {
+        openChapter(i); view.shown = chapter(S.lang, i).lines.length; render(); await 0; check("chapter " + i);
+        openPlayer("story", i); for (let k = 0; k < view.lines.length; k++) { view.idx = k; render(); await 0; check("player " + i + " line " + k); }
+      }
+      return { checked, max, count: bad.length, bad: bad.slice(0, 8) };
+    });
+    console.log(`${lang}: ${r.checked} readings and meanings, largest offset ${r.max.toFixed(1)} px`);
+    expect(r.checked).toBeGreaterThan(500);
+    expect(r.bad, `${r.count} problem(s)`).toEqual([]);
     expect(errors, "script errors").toEqual([]);
   });
 }

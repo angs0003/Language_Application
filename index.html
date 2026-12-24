@@ -169,12 +169,10 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .tkg{display:inline-flex;flex:none;max-width:calc(100% + var(--hang,22px))}
 .sent{--hang:18px}.bubble{--hang:19px}.td{--hang:20px}.plline{--hang:34px}
 .tk.pu{border-bottom-color:transparent;cursor:default;padding:2px 0;min-width:0}
-.tkg>.tk.pu{flex:none}
+.tkg>.tk.pu{flex:none;pointer-events:none}/* a mark never takes the tap of the word beside it */
 .tkg>.tk:not(.pu)+.tk.pu{margin-left:-4px}
 .td .tkg>.tk:not(.pu)+.tk.pu{margin-left:-1px}
 .tkg>.tk:not(.pu) .tx{text-align:start;text-align-last:end}
-.tkg>.tk.pu+.tk:not(.pu) .tx{align-self:flex-start}
-.tkg>.tk:not(.pu):has(+.pu) .tx{align-self:flex-end}
 .epsee .tk:not(.pu){min-height:44px;min-width:44px}/* Episode lines, step 3: word buttons meet the 44 px touch rule (design rule 7) */
 .tk.hw{border-bottom:2px solid var(--acc)}
 .tk.hw .tx{color:var(--acc);font-weight:700}
