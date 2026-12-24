@@ -1,14 +1,8 @@
 "use strict";
-/* Language Steps: sections.js. Section data, home sections (themes, grammar guide, stories, talk), theme and grammar pages, story reader, travel situations.
+/* Language Steps: sections.js. Section data, home sections (themes, grammar guide), theme and grammar pages, story reader, travel situations.
    Files load in the order listed in js/loader.js (APP_FILES); they share one global scope. */
 /* ---------- Sections: data ---------- */
-const SECS=[["path","","Path"],["trip","","Travel"],["pod","","Podcast"],["watch","","Watch"],["kanji","","Kanji"],["grammar","","Grammar"],["stories","","Stories"],["review","","Review"]];
 const SITS=[["","Introducing yourself"],["","Ordering food"],["","Buying a train ticket"],["","Asking for directions"],["","Shopping for clothes"],["","A phone call with a friend"],["","Checking in at a hotel"],["","At the doctor"]];
-const CHARS={
-  zh:"Main character: 小文 (Xiǎo Wén), a young woman from another country who has just moved to Beijing to study Chinese. Other characters: 大明 (Dàmíng), her Chinese classmate and friend; 李老师 (Lǐ lǎoshī), her teacher; 王阿姨 (Wáng āyí), the owner of a small shop near her home.",
-  ja:"Main character: ゆい (Yui), a young woman from another country who has just moved to Tokyo to study Japanese. Other characters: けん (Ken), her Japanese classmate and friend; 田中先生 (Tanaka sensei), her teacher; 山田さん (Yamada-san), the owner of a small café near her home."
-};
-const CHAR_EN={zh:"小文 (Xiǎo Wén) has just moved to Beijing to study Chinese. You follow her daily life with her friend 大明 (Dàmíng), her teacher 李老师 (Lǐ lǎoshī) and the shop owner 王阿姨 (Wáng āyí).",ja:"ゆい (Yui) has just moved to Tokyo to study Japanese. You follow her daily life with her friend けん (Ken), her teacher 田中先生 (Tanaka sensei) and the café owner 山田さん (Yamada-san)."};
 const stEmoji=(c,t)=>t&&c>=t?STATUS.ok:c?STATUS.half:STATUS.todo;
 const learnedWords=l=>allWords(l).filter(w=>isL(l,w)).map(w=>w.w);
 function mkGramQ(q,l,plain){
@@ -19,10 +13,9 @@ const validQ=q=>q&&Array.isArray(q.options)&&q.options.length>=2&&Number.isInteg
 function cleanLines(arr){return (Array.isArray(arr)?arr:[]).map(x=>{const c=cleanSent(x);if(!c)return null;c.speaker=String(x.speaker||"A").toUpperCase().startsWith("B")?"B":"A";
   c.wrong=(Array.isArray(x.wrong)?x.wrong:[]).filter(w=>w&&w.text).map(w=>({text:String(w.text),reading:String(w.reading||""),english:String(w.english||"")})).slice(0,2);return c;}).filter(Boolean);}
 function linesHTML(l,lines,hw,youB){return lines.map(x=>`<div class="line"><div class="sent"><div class="sbody"><p class="spk">${x.speaker==="B"?(youB?"Person B (you)":"Person B"):"Person A"}</p>${glossHTML(l,x.tokens,hw||[])}${S.settings.showEnglish&&x.english?`<p class="eng">${esc(x.english)}</p>`:""}</div><button class="play" data-a="${A(()=>sayLines([x],l))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div></div>`).join("");}
-function genCard(){if(view.gen==="loading")return `<div class="card"><p><strong>${esc(view.genText||("Creating 10 words for “"+view.genTitle+"” with AI. This usually takes 10 to 60 seconds."))}</strong></p></div>`;if(view.gen)return `<div class="card"><p><strong>${esc(view.gen)}</strong></p></div>`;return "";}
+function genCard(){if(view.gen==="loading")return `<div class="card"><p><strong>${esc("Creating 10 words for “"+view.genTitle+"” with AI. This usually takes 10 to 60 seconds.")}</strong></p></div>`;if(view.gen)return `<div class="card"><p><strong>${esc(view.gen)}</strong></p></div>`;return "";}
 
 /* ---------- Home ---------- */
-function secsHTML(tab){return `<div class="secs" role="tablist">${SECS.filter(([k])=>k!=="kanji"||S.lang==="ja").map(([k,e,t])=>`<button class="sec" role="tab" aria-selected="${tab===k}" data-a="${A(()=>{S.tab=k;save();view={s:"home"};render();window.scrollTo(0,0);if(k==="stories")pregen(S.lang);})}"><span class="e" aria-hidden="true">${e}</span>${t}</button>`).join("")}</div>`;}
 /* The level chosen in the level selector. It is kept for the whole session and is shared by the Learn and Listen tabs (view.lvl is only used by tests). */
 const LVSEL={};
 function viewLevel(l){return view.lvl||LVSEL[l]||curLevel(l);}
@@ -45,27 +38,6 @@ function homeGrammar(l,r){
     const dn=gd.includes(i)||(i<10&&i<gi),e=dn?STATUS.ok:i===ng?STATUS.half:STATUS.todo,st=dn?"Learned in a lesson":i===ng?"Next in your lessons":"Not started";const lvh=GR_START[l].indexOf(i);
     return `${lvh>=0?`<li class="lvh"><span><strong>Level ${lvh+1}</strong></span></li>`:""}<li><button class="rowbtn" data-a="${A(()=>openGram(i))}"><span><span aria-hidden="true">${e}</span> ${i+1}. ${esc(g[0])}<br><span class="status">${st}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`;}).join("")}</ul></div>`;
   const nx=ng>=0?ng:0;r.next={label:"Open grammar point "+(nx+1),fn:()=>openGram(nx)};
-}
-function homeStories(l,r){
-  const read=S[l].chRead||[],ths=themes(l);let rows="",nextFn=null,nextLabel="";
-  STORY[l].forEach((c,n)=>{if(LV_START[l].includes(n))rows+=`<li class="lvh"><span><strong>Level ${LV_START[l].indexOf(n)+1}</strong></span></li>`;const t=ths[n],un=!!(t&&t.words&&t.words.every(w=>isL(l,w))),isR=read.includes(n);
-    if(un){rows+=`<li><button class="rowbtn" data-a="${A(()=>openChapter(n))}"><span><span aria-hidden="true">${isR?STATUS.ok:ico("book",18)}</span> Chapter ${n+1}: ${esc(c.t)}<br><span class="status">${isR?"Read":"Ready to read"}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`;if(!isR&&!nextFn){nextFn=()=>openChapter(n);nextLabel="Read chapter "+(n+1);}}
-    else rows+=`<li><span><span aria-hidden="true"></span> Chapter ${n+1}: ${esc(c.t)}<br><span class="status">Unlocks when Theme ${n+1}: ${esc(t?t.title:"")} is learned</span></span></li>`;});
-  r.main=`<details class="card tint acc" data-k="in-story" ${isOpen("in-story",false)?"open":""}><summary>Your story (about)</summary><p style="margin:0">${esc(CHAR_EN[l])} There are ${STORY[l].length} chapters. Each chapter matches one theme and unlocks when you learn all words in that theme. Chapters are built into the app, so they open instantly.</p></details><div class="card"><ul class="units">${rows}</ul></div>`;
-  r.next=nextFn?{label:nextLabel,fn:nextFn}:{label:"Learn a theme to unlock a chapter",dis:true};
-}
-function homeTalk(l,r){
-  const done=S[l].talkDone||{};let first=-1;
-  r.main=`<details class="card tint acc" data-k="in-talk" ${isOpen("in-talk",false)?"open":""}><summary>Everyday conversations (about)</summary><p style="margin:0">Each situation has a conversation with audio, key phrases, and “Your turn”: you choose what Person B says.</p></details><div class="card"><ul class="units">${SITS.map(([e,t],i)=>{
-    const has=!!C[`${l}.tk.${i}`],d=!!done[i];if(!d&&first<0)first=i;
-    return `<li><button class="rowbtn" data-a="${A(()=>openTalk(i))}"><span><span aria-hidden="true">${d?STATUS.ok:has?STATUS.half:STATUS.todo}</span> ${e} ${esc(t)}<br><span class="status">${d?"Your turn completed":has?"Opened":"Not opened"}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`;}).join("")}</ul></div>`;
-  r.next=first>=0?{label:"Open: "+SITS[first][1],fn:()=>openTalk(first)}:{label:"All situations completed",dis:true};
-}
-function homeReview(l,r){
-  const due=dueList(l).length,nd=nextDue(l),n=learnedWords(l).length;
-  r.main=`<div class="card tint"><h2>Review</h2><p>Words due now: ${due}</p><p class="small muted">${due?"A review has up to 10 questions. Each answer is saved when you check it.":nd?"The next review is due on "+fmtDate(nd)+".":"Words are added to review after each lesson."}</p><p class="small muted" style="margin:0">Words learned in ${L[l].name}: ${n}</p></div>`;
-  r.main+=myWordsCard(l);
-  r.next={label:"Start review",fn:startReview,dis:!due};
 }
 
 /* ---------- Theme page ---------- */
@@ -164,55 +136,9 @@ function screenGram(){
 }
 
 /* ---------- Stories ---------- */
-let pregenBusy=false,pregenN=-1,pregenL="",pregenP=null;
-async function pregen(l){return;
-  // eslint-disable-next-line no-unreachable -- pre-generation is switched off while AI_OFF is true
-  if(pregenBusy)return;const unlocked=Math.min(1+(S[l].lc||0),40);let n=-1;
-  for(let k=0;k<unlocked;k++){if(!C[`${l}.ch.${k}`]){n=k;break;}}
-  if(n<0||!(await hasAI()))return;
-  pregenBusy=true;pregenN=n;pregenL=l;if(view.s==="home"&&S.tab==="stories")render();
-  pregenP=genChapter(l,n);await pregenP;pregenBusy=false;pregenN=-1;
-  if(view.s==="home"&&S.tab==="stories")render();
-}
-async function writeChapter(n){
-  const l=S.lang;view={s:"home",gen:"loading",genText:`Writing chapter ${n+1} of your story with AI. This usually takes 20 to 60 seconds.`};render();
-  let err;
-  if(pregenBusy&&pregenN===n&&pregenL===l){await pregenP;err=C[`${l}.ch.${n}`]?"":"The chapter could not be written. Tap the chapter to try again.";}
-  else err=await genChapter(l,n);
-  if(err){view.gen=err;render();}else openChapter(n);
-}
-async function genChapter(l,n){
-  if(!(await hasAI()))return "AI is not available in this view. Story chapters need AI.";
-  const prev=[];for(let k=0;k<n;k++){const c=C[`${l}.ch.${k}`];if(c)prev.push(`Chapter ${k+1}: ${c.summary}`);}
-  const gi=Math.max(1,Math.min(S[l].gi,GR[l].length));
-  const prompt=`You write chapter ${n+1} of a continuing graded reader for a beginner learner of ${L[l].full}. The learner cannot read the characters yet and relies on ${L[l].rd}.
-Characters: ${CHARS[l]}
-Previous chapters: ${prev.join(" ")||"none. This is chapter 1: introduce the main character."}
-Words the learner knows: ${learnedWords(l).slice(-150).join(", ")||"very few"}.
-Grammar the learner knows: ${GR[l].slice(0,gi).map(g=>g[1]).join("; ")}.
-Write 8 to 10 short sentences that continue the story with one concrete everyday event. Use mostly the known words. Use at most 3 new words. Literal language only: no idioms, no metaphors, no sarcasm, no implied meaning.
-Write 3 comprehension questions in English about the meaning of the story. Each question has 3 English answer options. Exactly one option is correct. "after" is the 0-based index of the line after which the question appears; the answer must be in the lines up to and including that index.
-${TOKRULES(l)}
-Reply with only JSON in this shape:
-{"title":"English title, 2 to 5 words","summary":"one English sentence that summarises this chapter","lines":[{"tokens":[["word","reading","meaning"]],"english":"literal English translation"}],"questions":[{"after":2,"question":"question in English","options":["option","option","option"],"answer":0,"why":"one literal sentence that explains the answer"}]}`;
-  try{
-    const d=await aiJSON(prompt,{cache:false});
-    const lines=(Array.isArray(d.lines)?d.lines:[]).map(cleanSent).filter(Boolean).slice(0,12);
-    if(lines.length<3)throw{code:"invalid_json"};
-    const qs=(Array.isArray(d.questions)?d.questions:[]).filter(q=>validQ(q)&&Number.isInteger(q.after)&&q.after>=0&&q.after<lines.length).slice(0,4).map(q=>({after:q.after,question:String(q.question),options:q.options.map(String),answer:q.answer,why:String(q.why||"")}));
-    cset(`${l}.ch.${n}`,{title:String(d.title||"Chapter "+(n+1)),summary:String(d.summary||""),lines,qs});return "";
-  }catch(e){return aiErr(e);}
-}
 let playTok=0;
 function markLine(i){document.querySelectorAll("[data-line].now").forEach(e=>e.classList.remove("now"));if(i<0)return;const el=document.querySelector(`[data-line="${i}"]`);if(el){el.classList.add("now");if(el.scrollIntoView)el.scrollIntoView({block:"center"});}}
 function stopAudio(){playTok++;try{speechSynthesis.cancel();}catch(e){}markLine(-1);hlClear();}
-function playStory(lines,l,start){
-  if(!("speechSynthesis" in window)){note("This browser cannot play speech audio.");return;}
-  speechSynthesis.cancel();const tok=++playTok,vs=voicesFor(l),map=spkMap(lines);
-  lines.slice(start).forEach((x,j)=>{const i=start+j,u=new SpeechSynthesisUtterance(spokenText(x));u.lang=L[l].code;applySpeaker(u,vs,spkIdx(map,x));u.rate=0.9*S.settings.speed;
-    hlTrack(u,x.tokens,()=>document.querySelector(`[data-line="${i}"]`),()=>tok===playTok,spkSkip(x));const st=u.onstart;
-    u.onstart=()=>{if(st)st();if(tok===playTok)markLine(i);};if(i===lines.length-1)u.onend=()=>{if(tok===playTok){markLine(-1);hlClear();}};speechSynthesis.speak(u);});
-}
 function openChapter(n){
   const l=S.lang,ch=chapter(l,n);if(!ch)return;
   S[l].lastListen={kind:"story",i:n};save();
@@ -266,7 +192,6 @@ function screenStory(){
 }
 
 /* ---------- Conversations ---------- */
-function openTalk(i){view={s:"talk",ci:i,mode:"read",state:""};render();window.scrollTo(0,0);if(!C[`${S.lang}.tk.${i}`])loadTalk(view);}
 async function loadTalk(v){
   const l=S.lang;v.state="loading";if(view===v)render();
   if(!(await hasAI())){v.state="AI is not available in this view. Conversations need AI.";if(view===v)render();return;}
@@ -355,12 +280,6 @@ function homeReal(l,r){
     return `<div class="realit">`+uiRow(uiTileIcon("listen"),`<span lang="${L[l].hl}">${esc(it.key)}</span>`,esc([rd,it.s.english].filter(Boolean).join(" · "))+`<br>${esc(REAL_R[it.e.r])}, ${esc(realDate(it.e.t))}`,()=>{sayAt(it.key,l,1);view.rl=it.key;render();})+(open?realBtns(l,it.key):"")+`</div>`;}).join(""),"list")
     :uiCard(`<p style="margin:0" class="muted">No phrases to review. A phrase appears here when its latest result is “Asked me to repeat” or “Answered in English”.</p>`);
   r.main=h;
-}
-function homeTrip(l,r){
-  const st=S[l],done=st.tripDone||{},op=st.tripOpen||{};let first=-1;
-  r.main=`<details class="card tint acc" data-k="in-trip" ${isOpen("in-trip",false)?"open":""}><summary>Travel in ${COUNTRY[l]} (about)</summary><p>Situations in trip order: what locals say, what you say, how to sound local, and etiquette. Built into the app.</p><p class="small muted" style="margin:0">Practical facts were checked on 2 November 2026. Rules and apps can change, so check official sources before you travel.</p></details><div class="card"><ul class="units">${TRIP[l].map((s,i)=>{const d=!!done[i],o=!!op[i];if(!d&&first<0)first=i;
-    return `<li><button class="rowbtn" data-a="${A(()=>openTrip(i))}"><span><span aria-hidden="true">${d?STATUS.ok:o?STATUS.half:STATUS.todo}</span> ${s.e} ${i+1}. ${esc(s.t)}<br><span class="status">${esc(s.intro)}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`;}).join("")}</ul></div>`;
-  r.next=first>=0?{label:`Open: ${TRIP[l][first].t}`,fn:()=>openTrip(first)}:{label:"All situations practised",dis:true};
 }
 function openTrip(i){const l=S.lang,o=S[l].tripOpen||(S[l].tripOpen={});if(!o[i]){o[i]=true;save();}view={s:"trip",i,mode:"read"};render();window.scrollTo(0,0);}
 function optOf(s){return{text:sentText(s),reading:s.tokens.map(t=>t[1]).filter(Boolean).join(" "),english:s.english};}

@@ -14,7 +14,7 @@ Moved from CLAUDE.md section 4.
 | `js/sections.js` | Themes list, grammar guide, theme and grammar pages, story reader, travel situations. |
 | `js/exercise-types.js` | Match pairs, build sentence, listen and build, build English, fill the blank, quiz builder (`buildQuiz`). |
 | `js/path.js` | Next-step planning (`planSteps`, `stepInfo`). |
-| `js/listen.js` | Podcast, recap, My words, loop, text modes, Watch, player, video player. |
+| `js/listen.js` | Podcast, My words, text modes, Watch, player, video player. |
 | `js/kanji.js` | Kana and kanji lessons, kanji cards, furigana, TV list. |
 | `js/sync.js` | Database sync. |
 | `js/ui.js` | Icons, components, the 4 tab screens, sub-screens (`openSub`), recommendations, the `render()` shell and start-up. |
