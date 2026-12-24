@@ -84,6 +84,10 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
   CC-CEDICT and JMdict and posts the report as a comment. Report only. On your computer: `npm run dict:get` once, then `npm run dict`.
 - `.github/workflows/deploy.yml`: after a merge to `main`, GitHub tests again, uploads content (only if a file under `content/` changed),
   sets the cache version and publishes the app. If any step fails, nothing is published.
+- `.github/workflows/keep-database-active.yml`: 4 times a day, GitHub reads from the database once, so that Supabase does not pause the free
+  project for low activity. It changes no data. A failed run means that the database did not answer: open the Supabase dashboard and check
+  whether the project is paused. GitHub turns this workflow off after 60 days without repository activity. To turn it on again: Actions →
+  Keep database active → **Enable workflow**.
 
 ## 7. Habits that keep quality high
 

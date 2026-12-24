@@ -1,0 +1,44 @@
+name: Keep database active
+# Supabase pauses a free project after 7 days with too little database activity; then nobody can sign in.
+# 4 times a day this job reads at most one row key from the content table. It changes no data.
+# It uses the public address and the public (anon) key from config.js, never the service key or a secret.
+# The security rules return no rows to a visitor who is not signed in, so the expected answer is an empty list: [].
+# The query still runs in the database. Any other answer fails the job, and GitHub reports the failed run.
+# Run it by hand from Actions -> Keep database active -> Run workflow.
+# GitHub turns off scheduled workflows in a public repository after 60 days without repository activity;
+# to turn it on again: Actions -> Keep database active -> Enable workflow.
+on:
+  schedule:
+    - cron: "23 1,7,13,19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-database-active
+  cancel-in-progress: false
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Read from the database
+        run: |
+          URL=$(sed -nE 's/^ *supabaseUrl: *"([^"]+)".*/\1/p' config.js)
+          KEY=$(sed -nE 's/^ *supabaseAnonKey: *"([^"]+)".*/\1/p' config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::The database address or the public key was not found in config.js."
+            exit 1
+          fi
+          STATUS=$(curl --silent --show-error --max-time 30 --retry 3 --retry-delay 20 --retry-all-errors \
+            --output answer.json --write-out '%{http_code}' --header "apikey: $KEY" \
+            "$URL/rest/v1/content?select=key&limit=1") || STATUS="no answer"
+          if [ "$STATUS" != "200" ] || ! jq -e 'type == "array"' answer.json > /dev/null; then
+            echo "::error::The database did not answer the request (status: $STATUS). Open the Supabase dashboard and check whether the project is paused."
+            if [ -f answer.json ]; then head -c 500 answer.json; fi
+            exit 1
+          fi
+          echo "The database answered (status 200)."
