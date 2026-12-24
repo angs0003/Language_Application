@@ -33,7 +33,7 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tools/validate-content.js` | Structural check of the content, plus a content → rows → content round trip. |
 | `tools/add-word-breaks.js`, `tools/lib-word-breaks.js`, `tools/check-word-breaks.js` | Word breaks of the example sentence of every word (docs/content-format.md): `--todo` lists words, `--check file.json` checks a file, `file.json` adds it to `content.js`. `check-word-breaks.js` reports tokens whose meaning differs from the taught meaning of the same word (for review; it does not change anything). |
 | `tools/pin-actions.js` | Pins every GitHub Action in the workflow files by commit ID (a tag such as v4 can be moved to other code, a commit ID cannot): without a flag it prints what would change, with `--write` it rewrites the workflow files (protected files: run it in your own terminal or with `ALLOW_PROTECTED_EDIT=1`). |
-| `tools/build-widget-phrases.js` | Writes the widget’s phrases from the travel situations; the Android build runs it. |
+| `tools/build-widget-phrases.js` | Writes the widget’s lines from the travel situations; the Android build runs it. |
 | `android/` | The Android home screen widget app (docs/features/android-widget.md). |
 | `tools/get-jmdict.js` | `npm run dict:get`: downloads the newest JMdict (English) to `tmp/dict/` for `tools/check-dictionary.js`, without the gh command. |
 | `tools/dictionary-exceptions.json` | Confirmed exceptions of `tools/check-dictionary.js` (`npm run dict`), per language: `{"zh": {"word": "reason"}, "ja": {"word": "reason"}}`. |
@@ -49,7 +49,7 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tests/sync.test.js` | Simulated-database test: sign-in screen, content from the database, two-device progress sync. |
 | `tests/sign-in.test.js` | Sign-in screen (failed link, two taps, email limits, no connection), start without a connection with a saved sign-in, first sync after such a start, addresses in sw.js. |
 | `tests/your-data.test.js` | Settings > Your data: content and name of the downloaded file, no sign-in data, nothing changed or sent, the line of text after the tap. |
-| `tests/widget.test.js` | The widget’s phrases, no permissions in the Android app, signing keys ignored by git. |
+| `tests/widget.test.js` | The widget’s lines, no permissions in the Android app, signing keys ignored by git. |
 | `tests/features.test.js` | Player, My words (filters, search, 4 practice modes), Mistakes practice and video player (speed, section loop, synced subtitles). |
 | `tests/review-timing.test.js` | Lapse counting, shorter gap after 2 lapses, kSet early practice, gradeCard on saved words, normalize of `lp`, sync of `lapses` and `saved_lapses` (stateRows, mergeRemote, cmpW, two devices). |
 | `tests/lesson-recall.test.js` | Lesson Quiz step: recall question (meaning only, reading typed or spoken, same-meaning words), “I can’t speak right now” flag, up to 2 due earlier words, repeat of wrong answers (once, at most 5), Summary from first answers, review result of earlier words. |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts an Android emulator on a GitHub Linux runner, runs the widget tests in light and dark mode and saves the pictures.
+# Starts an Android emulator on a GitHub Linux runner, runs the widget tests and saves the pictures.
 # Usage (from the android folder, after assembleDebug assembleDebugAndroidTest): ci/emulator-test.sh <API level> <device>
 set -euo pipefail
 API="$1"
@@ -25,18 +25,13 @@ timeout 420 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d 
 "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
 "$ADB" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
-run_tests() { # $1 = light or dark, the rest: extra arguments
-  local mode="$1"; shift
-  "$ADB" shell am instrument -w -r -e mode "$mode" "$@" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "instrument-$mode.txt"
-  # am instrument ends with code 0 also when a test fails, so read its report.
-  grep -q "^OK (" "instrument-$mode.txt"
-}
+# The test places the widget itself, as a home screen does.
+"$ADB" shell appwidget grantbind --package "$PKG" --user 0
 
 status=0
-"$ADB" shell cmd uimode night no
-run_tests light || status=1
-"$ADB" shell cmd uimode night yes
-run_tests dark -e class "$PKG.WidgetTest#pictures" || status=1
+"$ADB" shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee instrument.txt
+# am instrument ends with code 0 also when a test fails, so read its report.
+grep -q "^OK (" instrument.txt || status=1
 
 mkdir -p screenshots
 "$ADB" exec-out run-as "$PKG" tar -C files -cf - screenshots | tar -xf - -C . || status=1

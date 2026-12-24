@@ -10,34 +10,33 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
-import android.view.View;
 import android.widget.RemoteViews;
 
 import java.util.Map;
 
 /**
- * The home screen widget: one phrase, with Back, Listen and Meaning or Next. Nothing moves on its own.
- * It can be resized. From LARGE_DP wide and high it uses larger text and buttons.
+ * The home screen widget: the lines of one travel situation as a list. A tap on a line speaks it.
+ * The buttons are at the bottom, near the thumb. Nothing moves on its own. From WIDE_DP the list has two columns.
  */
 public class PhraseWidget extends AppWidgetProvider {
     static final String NEXT = "io.github.angs0003.languagesteps.NEXT";
     static final String BACK = "io.github.angs0003.languagesteps.BACK";
-    static final String REVEAL = "io.github.angs0003.languagesteps.REVEAL";
     static final String SWITCH = "io.github.angs0003.languagesteps.SWITCH";
+    static final String TEST = "io.github.angs0003.languagesteps.TEST";
 
-    static final int LARGE_DP = 360;
+    static final int WIDE_DP = 560;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
-        if (NEXT.equals(action) || BACK.equals(action) || REVEAL.equals(action) || SWITCH.equals(action)) {
+        if (NEXT.equals(action) || BACK.equals(action) || SWITCH.equals(action) || TEST.equals(action)) {
             Deck deck = DeckStore.load(context);
             if (NEXT.equals(action)) deck.next();
             else if (BACK.equals(action)) deck.back();
-            else if (REVEAL.equals(action)) deck.reveal();
-            else deck.switchLanguage();
+            else if (SWITCH.equals(action)) deck.switchLanguage();
+            else deck.toggleTest();
             DeckStore.save(context, deck);
-            updateAll(context);
+            updateAll(context, true);
         } else {
             super.onReceive(context, intent);
         }
@@ -45,59 +44,80 @@ public class PhraseWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        Deck deck = DeckStore.load(context);
-        for (int id : ids) manager.updateAppWidget(id, forSize(context, deck, manager.getAppWidgetOptions(id)));
+        for (int id : ids) update(context, manager, id);
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.lines);
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
-        manager.updateAppWidget(id, forSize(context, DeckStore.load(context), options));
+        update(context, manager, id);
     }
 
-    static void updateAll(Context context) {
+    /** toTop: the situation or language changed, so the list starts at its first line again. */
+    static void updateAll(Context context, boolean toTop) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, PhraseWidget.class));
-        for (int id : ids) manager.updateAppWidget(id, forSize(context, DeckStore.load(context), manager.getAppWidgetOptions(id)));
-    }
-
-    static int layoutFor(int widthDp, int heightDp) {
-        return widthDp >= LARGE_DP && heightDp >= LARGE_DP ? R.layout.widget_large : R.layout.widget;
-    }
-
-    /** Android 12 and later chooses by the real size. Earlier versions report one size for portrait and one for landscape. */
-    private static RemoteViews forSize(Context context, Deck deck, Bundle options) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return new RemoteViews(Map.of(
-                    new SizeF(250, 250), views(context, deck, R.layout.widget),
-                    new SizeF(LARGE_DP, LARGE_DP), views(context, deck, R.layout.widget_large)));
+        for (int id : ids) {
+            update(context, manager, id);
+            if (toTop) {
+                RemoteViews top = new RemoteViews(context.getPackageName(), layoutFor(context, manager.getAppWidgetOptions(id)));
+                top.setScrollPosition(R.id.lines, 0);
+                manager.partiallyUpdateAppWidget(id, top);
+            }
         }
-        int portrait = layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT));
-        int landscape = layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT));
-        return new RemoteViews(views(context, deck, landscape), views(context, deck, portrait));
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.lines);
     }
 
-    static RemoteViews views(Context context, Deck deck, int layout) {
+    private static int layoutFor(Context context, Bundle options) {
+        return layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH));
+    }
+
+    static int layoutFor(int widthDp) {
+        return widthDp >= WIDE_DP ? R.layout.widget_wide : R.layout.widget;
+    }
+
+    /** Android 12 and later chooses by the real size. Earlier versions report one width for portrait and one for landscape. */
+    private static void update(Context context, AppWidgetManager manager, int id) {
+        Deck deck = DeckStore.load(context);
+        RemoteViews views;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views = new RemoteViews(Map.of(
+                    new SizeF(300, 170), views(context, deck, id, R.layout.widget),
+                    new SizeF(WIDE_DP, 170), views(context, deck, id, R.layout.widget_wide)));
+        } else {
+            Bundle options = manager.getAppWidgetOptions(id);
+            views = new RemoteViews(
+                    views(context, deck, id, layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH))),
+                    views(context, deck, id, layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))));
+        }
+        manager.updateAppWidget(id, views);
+    }
+
+    static RemoteViews views(Context context, Deck deck, int id, int layout) {
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
-        Phrase p = deck.current();
-        boolean zh = "zh".equals(deck.lang());
-        String language = context.getString(zh ? R.string.chinese : R.string.japanese);
+        boolean ja = "ja".equals(deck.lang());
+        boolean wide = layout == R.layout.widget_wide;
 
-        v.setTextViewText(R.id.place, context.getString(R.string.place, language, p.situation, deck.index() + 1, deck.size()));
-        v.setTextViewText(R.id.switch_language, context.getString(zh ? R.string.to_japanese : R.string.to_chinese));
-        v.setTextViewText(R.id.phrase, p.text);
-        v.setTextViewText(R.id.reading, p.reading);
-        v.setTextViewText(R.id.meaning, p.english);
-        v.setViewVisibility(R.id.meaning, deck.revealed() ? View.VISIBLE : View.GONE);
-        v.setTextViewText(R.id.main_action, context.getString(deck.revealed() ? R.string.next : R.string.meaning));
-        v.setInt(R.id.main_action, "setBackgroundResource", zh ? R.drawable.button_zh : R.drawable.button_ja);
+        v.setTextViewText(R.id.title, context.getString(deck.test() ? R.string.title_test : R.string.title,
+                context.getString(ja ? R.string.japanese : R.string.chinese), deck.situation().name, deck.index() + 1, deck.count()));
+        v.setTextColor(R.id.title, context.getColor(ja ? R.color.ja : R.color.zh));
+        // The language button shows the other language, in its own writing.
+        v.setTextViewText(R.id.switch_language, context.getString(ja ? R.string.to_chinese : R.string.to_japanese));
+        v.setTextViewText(R.id.test, context.getString(deck.test() ? R.string.stop_test : R.string.test));
 
-        v.setOnClickPendingIntent(R.id.switch_language, send(context, SWITCH));
+        Intent rows = new Intent(context, LinesService.class)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(LinesService.WIDE, wide);
+        // Without this, Android treats the intents of both layouts as the same list.
+        rows.setData(Uri.parse(rows.toUri(Intent.URI_INTENT_SCHEME)));
+        v.setRemoteAdapter(R.id.lines, rows);
+        v.setPendingIntentTemplate(R.id.lines, speak(context));
+
         v.setOnClickPendingIntent(R.id.back, send(context, BACK));
-        v.setOnClickPendingIntent(R.id.main_action, send(context, deck.revealed() ? NEXT : REVEAL));
-        v.setOnClickPendingIntent(R.id.body, send(context, REVEAL));
-        v.setOnClickPendingIntent(R.id.listen, listen(context, p.text, deck.lang()));
+        v.setOnClickPendingIntent(R.id.next, send(context, NEXT));
+        v.setOnClickPendingIntent(R.id.switch_language, send(context, SWITCH));
+        v.setOnClickPendingIntent(R.id.test, send(context, TEST));
+        v.setOnClickPendingIntent(R.id.talk, talk(context, deck));
         return v;
     }
 
@@ -106,12 +126,25 @@ public class PhraseWidget extends AppWidgetProvider {
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static PendingIntent listen(Context context, String text, String lang) {
+    /** Mutable, so that each row can add its own line. The intent names our own screen, so nothing else can receive it. */
+    private static PendingIntent speak(Context context) {
         Intent intent = new Intent(context, SpeakActivity.class)
-                .setData(Uri.fromParts("phrase", lang + ":" + text, null))
-                .putExtra(SpeakActivity.TEXT, text)
-                .putExtra(SpeakActivity.LANG, lang)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
+        return PendingIntent.getActivity(context, 0, intent, flags);
+    }
+
+    /** Opens Claude with a practice request for this situation, ready to send. This part needs internet. */
+    static Intent talkIntent(Context context, Deck deck) {
+        String request = context.getString(R.string.talk_request,
+                context.getString("ja".equals(deck.lang()) ? R.string.japanese : R.string.chinese), deck.situation().name);
+        return new Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new?q=" + Uri.encode(request)))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    private static PendingIntent talk(Context context, Deck deck) {
+        return PendingIntent.getActivity(context, 1, talkIntent(context, deck),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

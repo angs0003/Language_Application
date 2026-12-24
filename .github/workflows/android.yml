@@ -53,7 +53,7 @@ jobs:
           name: widget-android-${{ matrix.api }}-${{ matrix.device }}
           path: |
             android/screenshots
-            android/instrument-*.txt
+            android/instrument.txt
             android/emulator.log
             android/app/build/reports
           if-no-files-found: ignore

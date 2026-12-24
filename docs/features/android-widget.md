@@ -2,14 +2,15 @@
 
 A small separate Android app in `android/`. Its widget shows one travel phrase on the home screen. It is not part of the web app and does not change it.
 
-## Behaviour
+## Behaviour (version 1.1)
 
-- The widget shows the situation, the phrase, its reading, and the buttons Back, Listen and Meaning. After Meaning, that button becomes Next.
-- The widget can be resized. From 360 by 360 dp (a tablet, or a tall widget) it uses larger text and buttons.
-- The button at the top right changes the language. Each language keeps its own place.
-- Phrases: every “You say” phrase of the travel situations (polite form), in situation order. `tools/build-widget-phrases.js` writes them into the app at build time.
-- Listen uses the phone’s own text-to-speech voice, and only a voice that works without internet. If there is none, a message offers the voice settings.
-- The app asks for no permission. It has no internet access, no sign-in and no sync. No timers, no streaks, nothing moves on its own.
+- The widget lists one travel situation: the “You say” lines (polite form), then the “You will hear” lines, marked “They say”. The list scrolls.
+- A tap on a line speaks it with the phone’s own offline voice. If there is none, a message offers the voice settings.
+- Buttons at the bottom: previous and next situation, the other language (中文 or 日本語), Test, Talk. Chinese is the first language. Each language keeps its own situation.
+- Test lists the “You say” lines in English only. A tap speaks the line and shows it.
+- Talk opens Claude with a practice request for the situation. It needs internet; the request is sent only when the user presses send there.
+- Dark in every mode of the phone, with high contrast (the owner’s choice for the widget). From 560 dp wide (tablets) the list has two columns.
+- The app asks for no permission. No sign-in and no sync. No timers, no streaks, nothing moves on its own.
 
 ## Install on a phone
 
@@ -19,7 +20,7 @@ A small separate Android app in `android/`. Its widget shows one travel phrase o
 4. Open Language Steps and tap “Add the widget to the home screen”.
 5. Turn on flight mode and tap both voice tests. Install a missing voice while online.
 
-An update is the same steps 1 to 3 when the signing secrets are set. Without them, first remove the app (the widget starts again at the first phrase).
+An update is the same steps 1 to 3 when the signing secrets are set. Without them, first remove the app (the widget starts again at the first situation).
 
 ## Signing key (once, optional)
 
@@ -34,10 +35,10 @@ If it reaches the phone, an APK that is not registered can still be installed wi
 
 ## Tests
 
-- `tests/widget.test.js` (part of `npm test`): the phrases and the rules that need no Android.
-- `android/app/src/test/`: the place in the list and the choice of voice.
-- `android/app/src/androidTest/`: on emulators (Android 10 and 15 phone, Android 15 tablet) in GitHub Actions: the buttons, no cut-off text at the smallest, large and tablet sizes, pictures in light and dark mode.
-- Only a real phone can show: the look on its launcher, the sound of its voices, and behaviour after a restart.
+- `tests/widget.test.js` (part of `npm test`): the lines and the rules that need no Android.
+- `android/app/src/test/`: situations, Test, and the choice of voice.
+- `android/app/src/androidTest/`: on emulators (Android 10 and 15 phone, Android 15 tablet) in GitHub Actions: the test places the real widget, taps its buttons and rows, checks the buttons at the smallest size and saves pictures.
+- Only a real device can show: the look on its launcher, the sound of its voices, whether the Claude app takes the prepared request, and behaviour after a restart.
 
 ## Version 2 (not built)
 
