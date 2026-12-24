@@ -73,7 +73,7 @@ const LANG_OPTS=[["ja","日本語","Japanese"],["zh","中文","Chinese"]];
 function langMenuHTML(){
   const cur=LANG_OPTS.find(o=>o[0]===S.lang)||LANG_OPTS[0],open=!!view.langOpen;
   const btn=`<button class="langb" aria-haspopup="menu" aria-expanded="${open}" aria-label="Language: ${cur[2]}. Change language" data-a="${A(()=>{view.langOpen=!view.langOpen;render();})}"><span lang="${L[cur[0]].hl}">${cur[1]}</span>${ico("chevd",18)}</button>`;
-  const menu=open?`<button class="langscrim" aria-label="Close language menu" data-a="${A(()=>{view.langOpen=false;render();})}"></button><div class="langmenu" role="menu">${LANG_OPTS.map(o=>`<button role="menuitemradio" aria-checked="${o[0]===S.lang}" data-a="${A(()=>{view.langOpen=false;if(o[0]!==S.lang)setLang(o[0]);else render();})}"><span lang="${L[o[0]].hl}">${o[1]}</span> ${o[2]}</button>`).join("")}</div>`:"";
+  const menu=open?`<button class="langscrim" aria-label="Close language menu" data-a="${A(()=>{view.langOpen=false;render();})}"></button><div class="langmenu" role="menu">${LANG_OPTS.map(o=>`<button role="menuitemradio" aria-checked="${o[0]===S.lang}" data-a="${A(()=>{view.langOpen=false;if(o[0]!==S.lang)setLang(o[0]);else{S.settings.langChosen=Date.now();save();render();}/* the shown language counts as chosen too */})}"><span lang="${L[o[0]].hl}">${o[1]}</span> ${o[2]}</button>`).join("")}</div>`:"";
   return {btn,menu};
 }
 /* Learn */
@@ -229,6 +229,7 @@ function tdFail(e){console.error(e);tdBroken=true;noteText="Today’s list could
 function render(){if(typeof closeCallout==="function")closeCallout();
   acts={};A.n=0;
   document.body.dataset.lang=S.lang;document.body.dataset.sec=secOf();
+  if(window.lsColours)window.lsColours(S.settings.colours);/* absent with an older copy of index.html */
   let r;const v=view.s;
   const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings,eps:screenEpSession,epcap:screenEpCapture,eplist:screenEpList};
   if(v==="today"&&tdAvailable()){try{r=screenToday();}catch(e){tdFail(e);return;}}
