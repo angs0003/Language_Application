@@ -6,8 +6,9 @@
   const main = () => document.getElementById("main");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.body.appendChild(s); }); }
-  const APP_FILES = ["js/core.js", "js/exercises.js", "js/lessons.js", "js/sections.js", "js/exercise-types.js", "js/path.js", "js/listen.js", "js/kanji.js", "js/sync.js", "js/episodes.js", "js/ui.js"];
-  async function loadApp() { for (const f of APP_FILES) await loadScript(f); }
+  const APP_FILES = ["js/core.js", "js/exercises.js", "js/lessons.js", "js/sections.js", "js/exercise-types.js", "js/path.js", "js/listen.js", "js/kanji.js", "js/sync.js", "js/episodes.js", "js/today.js", "js/today-screen.js", "js/ui.js"];
+  /* Without the daily list files the app still works with the tabs (js/ui.js shows a note). */
+  async function loadApp() { for (const f of APP_FILES) await loadScript(f).catch(e => { if (!/^js\/today/.test(f)) throw e; }); }
   function apply(G) { for (const k of ["ZH", "JA", "GR", "STORY_ZH", "STORY_JA", "STORY", "TRIP_ZH", "TRIP_JA", "PARTS", "LEVELS", "VIDS", "KANJI_JA", "KANA", "TVREC", "CASUAL", "ACCENT_JA"]) window[k] = G[k]; window.LS_CONTENT_VERSION = G.version; }
   function screen(html) { const m = main(); if (m) m.innerHTML = html; const b = document.getElementById("bbar"); if (b) b.innerHTML = ""; }
   /* A sign-in link that failed returns to the app with the reason in the address (#error=...). Returns the text for the sign-in screen, or "".

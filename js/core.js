@@ -23,9 +23,32 @@ const DAY=864e5, INTERVAL=[0,1,2,4,8,16];
 
 /* ---------- State and saving ---------- */
 const KEY="language-steps-v1";
-const blank=()=>({placed:false,unit:0,done:[],srs:{},custom:[],gen:{},gi:0,ref:{},lc:0,chRead:[],talkDone:{},tripDone:{},tripOpen:{},podDone:{},hist:[],lst:0,lastLesson:[],saved:[],videos:[],videosWatched:{},kana:{},kanji:{},mis:[],real:{},casualDone:{},resume:null,eplines:{},epLast:null});
-const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true};
-function normalize(d){const s={v:1,updatedAt:d.updatedAt||0,lang:d.lang==="ja"?"ja":"zh",tab:d.tab||"path",lastActive:d.lastActive||0,settings:Object.assign({},DEF,d.settings||{}),zh:Object.assign(blank(),d.zh||{}),ja:Object.assign(blank(),d.ja||{})};for(const l of ["zh","ja"])if(!s[l].real||typeof s[l].real!=="object"||Array.isArray(s[l].real))s[l].real={};for(const l of ["zh","ja"])if(!s[l].casualDone||typeof s[l].casualDone!=="object"||Array.isArray(s[l].casualDone))s[l].casualDone={};const okLp=e=>{if(e&&typeof e==="object"&&"lp"in e&&!(Number.isInteger(e.lp)&&e.lp>=0))delete e.lp;};for(const l of ["zh","ja"]){Object.values(s[l].srs||{}).forEach(okLp);(s[l].saved||[]).forEach(okLp);if(l==="ja")for(const k of ["kana","kanji"])Object.values(s.ja[k]||{}).forEach(okLp);}for(const l of ["zh","ja"])if(!s[l].resume||typeof s[l].resume!=="object"||!Array.isArray(s[l].resume.words))s[l].resume=null;for(const l of ["zh","ja"]){const e=s[l].eplines;if(!e||typeof e!=="object"||Array.isArray(e))s[l].eplines={};else for(const k of Object.keys(e)){const x=e[k];if(!x||typeof x!=="object"||typeof x.heard!=="string"){delete e[k];continue;}okLp(x);}if(!s[l].epLast||typeof s[l].epLast!=="object")s[l].epLast=null;}return s;}
+const blank=()=>({placed:false,unit:0,done:[],srs:{},custom:[],gen:{},gi:0,ref:{},lc:0,chRead:[],talkDone:{},tripDone:{},tripOpen:{},podDone:{},hist:[],lst:0,lastLesson:[],saved:[],videos:[],videosWatched:{},kana:{},kanji:{},mis:[],real:{},casualDone:{},resume:null,eplines:{},epLast:null,phr:{},today:null});
+const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true,home:""};
+/* The start screen when the setting “Start screen” was not chosen: "list" (the one-page list of today) or "tabs". */
+const TD_DEFAULT="list";
+/* Daily list data (js/today.js). Both functions remove bad data; they are also used for data from the database (js/sync.js). */
+const isObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const isTime=x=>Number.isFinite(x)&&x>=0;
+/* phr: {phraseText:{b,d,u,lp}} */
+function normPhr(p){const out={};if(!isObj(p))return out;for(const [k,e] of Object.entries(p)){if(k==="__proto__"||!isObj(e)||!Number.isInteger(e.b)||e.b<0||e.b>5||!isTime(e.d)||!isTime(e.u))continue;out[k]={b:e.b,d:e.d,u:e.u};if(Number.isInteger(e.lp)&&e.lp>=0)out[k].lp=e.lp;}return out;}
+/* The copy of an answered mistake (today.items[].x): false when a part that the list reads is missing or has a wrong type. */
+function isMisCopy(m){
+  if(!isObj(m)||!Array.isArray(m.opts)||m.opts.length<2||!m.opts.every(o=>isObj(o)&&typeof o.text==="string"))return false;
+  if(m.k==="gram")return typeof m.question==="string"&&m.opts.some(o=>o.ok);
+  if(m.k!=="blank"||!isObj(m.sent)||!Array.isArray(m.sent.tokens)||!m.sent.tokens.every(t=>Array.isArray(t)&&typeof t[0]==="string"))return false;
+  const t=Number.isInteger(m.idx)&&m.sent.tokens[m.idx];return !!t&&m.opts.some(o=>o.text===t[0]);
+}
+/* today: {d,n,items,ans,u}, or null when any part is wrong (answers belong to items by position). */
+function normToday(t){
+  if(!isObj(t)||typeof t.d!=="string"||!/^\d{4}-\d\d-\d\d$/.test(t.d)||!Number.isInteger(t.n)||t.n<1||!isTime(t.u)||!Array.isArray(t.items)||!Array.isArray(t.ans)||t.ans.length>t.items.length)return null;
+  if(!t.items.every(x=>isObj(x)&&["phr","word","saved","mis"].includes(x.k)&&typeof x.key==="string"&&["learn","say","meaning","listen","word","saved","mistake"].includes(x.type)))return null;
+  if(!t.ans.every(a=>a===true||a===false||a===null||a==="seen"))return null;
+  t.items.forEach(x=>{if("x" in x&&!isMisCopy(x.x))delete x.x;});
+  return t;
+}
+const normHome=h=>h==="list"||h==="tabs"?h:"";/* "" is the default of the app */
+function normalize(d){const s={v:1,updatedAt:d.updatedAt||0,lang:d.lang==="ja"?"ja":"zh",tab:d.tab||"path",lastActive:d.lastActive||0,settings:Object.assign({},DEF,d.settings||{}),zh:Object.assign(blank(),d.zh||{}),ja:Object.assign(blank(),d.ja||{})};for(const l of ["zh","ja"])if(!s[l].real||typeof s[l].real!=="object"||Array.isArray(s[l].real))s[l].real={};for(const l of ["zh","ja"])if(!s[l].casualDone||typeof s[l].casualDone!=="object"||Array.isArray(s[l].casualDone))s[l].casualDone={};const okLp=e=>{if(e&&typeof e==="object"&&"lp"in e&&!(Number.isInteger(e.lp)&&e.lp>=0))delete e.lp;};for(const l of ["zh","ja"]){Object.values(s[l].srs||{}).forEach(okLp);(s[l].saved||[]).forEach(okLp);if(l==="ja")for(const k of ["kana","kanji"])Object.values(s.ja[k]||{}).forEach(okLp);}for(const l of ["zh","ja"])if(!s[l].resume||typeof s[l].resume!=="object"||!Array.isArray(s[l].resume.words))s[l].resume=null;for(const l of ["zh","ja"]){const e=s[l].eplines;if(!e||typeof e!=="object"||Array.isArray(e))s[l].eplines={};else for(const k of Object.keys(e)){const x=e[k];if(!x||typeof x!=="object"||typeof x.heard!=="string"){delete e[k];continue;}okLp(x);}if(!s[l].epLast||typeof s[l].epLast!=="object")s[l].epLast=null;}for(const l of ["zh","ja"]){s[l].phr=normPhr(s[l].phr);s[l].today=normToday(s[l].today);}s.settings.home=normHome(s.settings.home);return s;}
 let S=normalize({});
 try{const t=localStorage.getItem(KEY);if(t){const d=JSON.parse(t);if(d&&d.v===1)S=normalize(d);}}catch(e){}
 let dbRef=null,dbBusy=false,dbPending=false,storeWhere="this browser";
@@ -110,7 +133,8 @@ function say(text,l){
 }
 /* Japanese: a device voice reads kanji with its own reading (体 as "tai", 一日 as "ichinichi"), so a single word is spoken from its kana. */
 function sayWord(w,l){say(l==="ja"&&w.k?w.k:w.w,l);}
-function sayText(t,l){if(l==="ja"){const x=allWords(l).find(y=>y.w===t);if(x&&x.k)t=x.k;}say(t,l);}
+function kanaOf(t,l){if(l==="ja"){const x=allWords(l).find(y=>y.w===t);if(x&&x.k)return x.k;}return t;}
+function sayText(t,l){say(kanaOf(t,l),l);}
 let noteText="";function note(t){noteText=t;render();}
 function buzz(p){if(!S.settings.vib)return;try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
 

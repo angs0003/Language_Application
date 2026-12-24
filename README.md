@@ -8,6 +8,8 @@ with a free Supabase database for sign-in, progress and learning content.
 
 ## Features
 
+The app starts on **Today’s list**: one page with a short list of items, answered with one tap each. Its menu opens the 4 tabs and Settings. The setting “Start screen” makes the tabs the start screen instead (details: docs/features/today.md).
+
 | Tab | What it contains |
 |---|---|
 | **Learn** | Language switch, level and progress, and a path of lessons, story chapters and reviews. Each lesson: new words, grammar, 6 practice sentences, story, quiz, summary. |

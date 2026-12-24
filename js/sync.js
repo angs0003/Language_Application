@@ -25,7 +25,7 @@ function stateRows(st,uid){
     Object.keys(s.podDone||{}).filter(k=>s.podDone[k]).forEach(k=>acts.push({user_id:uid,lang:l,kind:"podcast",key:String(k)}));
     (s.grDone||[]).forEach(g=>acts.push({user_id:uid,lang:l,kind:"grammar",key:String(g)}));
   }
-  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume,epLast:s.epLast};}
+  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume,epLast:s.epLast,phr:s.phr,today:s.today};}
   const settings={user_id:uid,data:{v:1,lang:st.lang,tab:st.tab,settings:st.settings,per,lastActive:st.lastActive},updated_at:iso(st.updatedAt||Date.now())};
   const lines=[];for(const l of ["zh","ja"])Object.values(st[l].eplines||{}).forEach(x=>lines.push(epRow(x,l,uid)));
   return {words,acts,settings,lines};
@@ -54,13 +54,26 @@ function takeSettings(out,d,base){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),take=(to,k,from,was)=>{if(from[k]!==undefined&&(!was||same(to[k],was[k])))to[k]=from[k];};
   if(d.lang)take(out,"lang",d,base);if(d.tab)take(out,"tab",d,base);
   out.settings=Object.assign({},out.settings);for(const k in d.settings||{})take(out.settings,k,d.settings,base&&(base.settings||{}));
-  for(const l of ["zh","ja"])for(const k in (d.per&&d.per[l])||{})take(out[l],k,d.per[l],base&&((base.per||{})[l]||{}));
+  for(const l of ["zh","ja"])for(const k in (d.per&&d.per[l])||{})if(k!=="phr"&&k!=="today")take(out[l],k,d.per[l],base&&((base.per||{})[l]||{}));
+}
+/* Daily list and phrase timing are merged on every pull, also when this device saved later than the database, so that no answer is lost:
+   each phrase from the side with the newer u; the list of the later date; on the same date the one with more answers, then the newer u. */
+function mergeToday(out,d){
+  if(typeof normPhr!=="function"||typeof normToday!=="function")return;/* an older core.js from the offline cache */
+  const tooFar=x=>typeof tdTooFar==="function"&&tdTooFar(x.d);
+  for(const l of ["zh","ja"]){
+    const r=(d.per&&d.per[l])||{},s=out[l];
+    for(const [k,e] of Object.entries(normPhr(r.phr)))if(!s.phr[k]||e.u>s.phr[k].u)s.phr[k]=e;
+    const a=s.today,b=normToday(r.today);
+    if(b&&!tooFar(b)&&(!a||tooFar(a)||(b.d!==a.d?b.d>a.d:b.ans.length!==a.ans.length?b.ans.length>a.ans.length:b.u>a.u)))s.today=b;
+  }
 }
 function mergeRemote(st,rw,ra,rs,rl,base){
   /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
   if(rl)epMerge(out,rl);
-  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);}
+  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);if(typeof normHome==="function")out.settings.home=normHome(out.settings.home);}
+  if(rs&&rs.data)mergeToday(out,rs.data);
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
     const sv=(s.saved||[]).find(x=>x.w===r.word),su=sv?(sv.u||sv.t||1):0;
     if(ru>=Math.max(lu,su)){
@@ -83,7 +96,7 @@ async function dbSession(){const {data}=await DB.auth.getSession();if(!data||!da
   if(data.session.user.id!==dbUser.id)throw new Error("another account is signed in on this device. Close the app and open it again");}
 /* The progress from the database replaces the objects in S. A lesson or review that is open still holds the old objects, so its answers would be lost.
    The pull therefore waits until the Learn, Practise, Listen, Travel or Settings screen is shown. */
-const dbCanMerge=()=>view.s==="home"||view.s==="settings";
+const dbCanMerge=()=>view.s==="home"||view.s==="settings"||view.s==="today";/* the list of today looks its items up by key, so a pull is safe there */
 function dbLater(){clearTimeout(dbT);dbT=setTimeout(dbPush,3000);}
 /* One pull at a time: a second call gets the running one. */
 function dbPull(){if(!dbPulling)dbPulling=dbPullNow().finally(()=>{dbPulling=null;});return dbPulling;}
@@ -98,9 +111,11 @@ async function dbPullNow(){
     rw.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});ra.forEach(r=>{dbLast.a[aKey(r)]=1;});if(rs)dbLast.s=JSON.stringify(rs.data);
     dbPulled=true;
     dbMsg="Progress loaded from your account at "+new Date().toLocaleTimeString()+".";
+    if(dbCanMerge())render();/* at once: the screen must not show items of the replaced S while the lines load */
     await dbPullLines();
-    if(view.s==="home"||view.s==="settings")render();
+    if(dbCanMerge())render();
     await dbPush();
+    return true;
   }catch(e){dbMsg="Could not load progress from your account: "+(e.message||e)+". The copy on this device is used.";}
 }
 /* Episode lines in their own step: an error here (for example the table is not set up yet) is shown on the Episode lines screen and stops nothing else. */
@@ -168,7 +183,13 @@ async function dbSignOut(){
   for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
   dbOk=false;await dbPush();
   for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
-  if(!dbOk)return stay("The progress on this device could not be saved to your account. Check the internet connection, then tap Sign out again.");
+  const unsaved="The progress on this device could not be saved to your account. Check the internet connection, then tap Sign out again.";
+  if(!dbOk)return stay(unsaved);
+  /* Another device (for example with an older app version) may have replaced the settings row without fields that only this device has now,
+     and dbPush compares with what this device last saw. So the row is read again, and the push at the end of the pull writes what it lacks. */
+  const pulled=await dbPull();
+  for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
+  if(!pulled||!dbOk)return stay(unsaved);
   if(["zh","ja"].some(l=>Object.values(S[l].eplines||{}).some(x=>x.op&&x.op!=="del")))return stay("Some episode lines are only on this device, and sign out would delete them."+(epDb.msg?" "+epDb.msg:""));
   let error;try{error=((await DB.auth.signOut())||{}).error;}catch(e){error=e;}
   if(error)return stay("The sign out did not reach the database. Check the internet connection, then tap Sign out again.");
