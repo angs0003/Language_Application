@@ -90,11 +90,12 @@ for (const lang of ["ja", "zh"]) {
 test("today list: tablet layout", async ({ page }) => {
   await page.setViewportSize(SIZES["tablet sideways 1280 x 800"]);
   const errors = await open(page, "ja");
+  await expect(page.locator(".td-detail"), "a phrase to learn has its words in the details").toContainText("Words of this phrase");
   for (let k = 0; k < 4; k++) await step(page);
   const cols = () => page.evaluate(() => [".td-list", ".td-now", ".td-detail"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), bottom: Math.round(b.bottom) }; }));
   let [list, now, detail] = await cols();
   expect(list.x < now.x && now.x < detail.x, "sideways: list, current item, details").toBe(true);
-  await expect(page.locator(".td-detail")).toContainText("Words of");
+  await expect(page.locator(".td-detail")).toContainText(/words of/i);
   await page.setViewportSize(SIZES["tablet upright 800 x 1280"]);
   [list, now, detail] = await cols();
   expect(list.x < detail.x && list.bottom <= now.y && detail.bottom <= now.y, "upright: list and details above the current item").toBe(true);

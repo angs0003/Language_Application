@@ -22,9 +22,9 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 1. Phone, also sideways: one column.
 2. Width 700 px and height 560 px or more, upright: answered items and details in the upper area, the current item below. With nothing answered, the details use the whole upper area.
 3. Width 900 px and height 560 px or more, landscape: three columns (answered items, current item, details).
-4. Details (tablets only): the words of the phrase (each can be heard), and the facts and etiquette of the travel situation. During a question the words are those of the last answered item, and facts with Japanese or Chinese text or with a word of the right meaning are left out (`tdSafe`).
+4. Details (tablets only): the words of the phrase (each can be heard), and the facts and etiquette of the travel situation. During a question no words are shown, and facts with Japanese or Chinese text or with a word of the right meaning are left out (`tdSafe`).
 
-5. While a question is open, “Words of your last answer” leaves out the asked word and words with the asked meaning (`tdAsked`). The earlier phrase itself is left out when it contains one of them.
+5. While a question is open, the details show no words of an earlier phrase. After the last item, they show the words of the last answer.
 
 ## Menu, return and setting
 1. The menu button opens Learn, Practise, Listen, Travel, Settings and Close. Each tab screen then has the button “Today’s list” above the tab bar. System Back on a tab screen returns to the list; on the list it leaves the app; with the menu open it closes the menu.

@@ -172,13 +172,16 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
   ev("tdAnswer=function(){throw new Error('test')};console.error=()=>{};tdLock=0"); btn(now(), "Next").click();
   check(ev("view.s") === "home" && $("#main").textContent.includes("could not be shown"), "an error on a tap shows the tabs with a note");
 
-  /* “Words of your last answer” does not contain the asked word or a word with the asked meaning */
+  /* While a question is open the tablet panel shows no words of an earlier phrase: the asked word can be one of them, the missing word of a blank item, or be inside a longer word */
   dom = await start(); ({ d, W } = tools(dom, failures));
-  const last = `[{key:"p",text:"水とお茶と飲み物",meaning:"Water, tea and a drink.",tokens:[["水","mizu","water"],["お茶","ocha","tea"],["飲み物","nomimono","drink"]]}]`;
+  const last = `[{key:"p",text:"ありがとうございます",meaning:"Thank you very much.",tokens:[["ありがとうございます","arigatou gozaimasu","thank you very much"],["水","mizu","water"]]}]`;
   const detail = cur => ev(`(function(){const e=document.createElement("div");e.innerHTML=tdDetail("ja",${last},${cur});return [...e.querySelectorAll(".tdwt")].map(x=>x.textContent).join(",")+"|"+e.textContent;})()`);
-  let out = detail(`{type:"word",key:"水",text:"水",meaning:"drink"}`);
-  check(out.split("|")[0] === "お茶" && !out.includes("水") && !out.includes("drink"), "open question: no asked word, no word with the asked meaning: " + out);
-  check(detail(`{type:"word",key:"x",text:"駅",meaning:"station"}`).includes("水とお茶と飲み物"), "open question about another word: the last phrase is shown");
+  for (const [name, cur] of [["longer word", `{type:"word",key:"a",text:"ありがとう",meaning:"thank you"}`], ["blank item", `{type:"mistake",mk:"blank",key:"b",text:"水をください",meaning:"Water, please.",tokens:[["水","mizu","water"]],idx:0}`], ["other word", `{type:"word",key:"x",text:"駅",meaning:"station"}`]]) {
+    const out = detail(cur);
+    check(out.split("|")[0] === "" && !out.includes("ありがとう") && !out.includes("thank you") && !out.includes("water"), "open question (" + name + "): no words of the last phrase: " + out);
+    check(out.includes("The words of this item show here after your answer."), "open question (" + name + "): the panel says when the words show");
+  }
+  check(detail("null").includes("Words of your last answer"), "no open question: the words of the last phrase are shown");
 
   /* Colours: dark by default, applied before the app files, kept after a reload; bad values are normalised */
   const theme = () => d.documentElement.getAttribute("data-theme");
