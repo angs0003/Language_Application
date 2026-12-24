@@ -11,7 +11,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet" crossorigin>
 <style>
 :root{
   --bg:#EDF0F3;--surface:#FFFFFF;--ink:#1C2530;--muted:#56616E;--line:#C6CED7;--grid:#E2E7EC;
@@ -185,10 +185,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 :root[data-theme="dark"]{--zhT:#3A2624;--jaT:#232B3D}
 body{--tint:var(--zhT)}body[data-lang="ja"]{--tint:var(--jaT)}
 .card.tint{background:var(--tint);border-color:transparent}
-.secs{flex-basis:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 0 2px}
 .sec{font:inherit;font-size:12px;border:2px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:2px}
-.sec .e{font-size:19px;line-height:1}
-.sec[aria-selected="true"]{border-color:var(--acc);background:var(--tint);font-weight:700}
 .units li .rowbtn{flex:1}
 .rowbtn{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:4px 0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-height:44px}
 .rowbtn:disabled{opacity:.5}
@@ -444,7 +441,7 @@ main:has(.qarea){padding-bottom:96px}
 <nav class="tabbar" id="tabs" aria-label="Main" hidden></nav>
 <div id="sheet"></div>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js" crossorigin></script>
 <script src="js/content-rows.js"></script>
 <script src="js/loader.js"></script>
 </body>
