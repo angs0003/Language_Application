@@ -20,7 +20,7 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
 | `/release` | Security check, tests, commit to a branch, open a pull request (you merge, or tell the main session to merge through `/ship` step 5; no agent merges; the Deploy workflow publishes) |
-| `/ship` | Tests and lint through test-runner, screen-verifier and a11y-checker for a screen change, security-reviewer for config.js, supabase.sql, js/sync.js, js/loader.js, sw.js or hooks, draft pull request through pr-watcher, CI result, merge after you say so, Deploy, docs, cleanup |
+| `/ship` | Runs by itself after a build on your computer: tests and lint through test-runner, screen-verifier and a11y-checker for a screen change, code and security review, fixes, docs, draft pull request through pr-watcher, CI. Then merge after you say so, Deploy, cleanup |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -68,8 +68,9 @@ Example: "Use the ui-engineer subagent to add a Hanzi section to the Practise ta
 | Videos | video-curator |
 | Tests, QA, lint | test-runner |
 | Screenshots | screen-verifier |
+| Independent code review | a general-purpose agent, read-only, in /ship for every change |
 | Accessibility | a11y-checker (in /ship for screen changes) |
-| Security | security-reviewer (in /release, and in /ship for config.js, supabase.sql, js/sync.js, js/loader.js, sw.js, hooks) |
+| Security | security-reviewer (in /release, and in /ship for every change outside content/ and docs/) |
 | Dependencies | dep-scanner reports; ui-engineer edits package.json after the report and the owner's approval |
 | Research | researcher |
 | Team setup | coach |
@@ -120,9 +121,10 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 ## 8. How a change goes live
 
-1. Claude Code works on a branch and opens a pull request (`/release`).
+1. You approve the plan. Claude Code builds it on a branch, the team reviews it, Claude Code fixes the findings and opens a draft pull request (`/ship`, steps 1 to 4). You do nothing in this part.
 2. GitHub runs the `test` check on the pull request.
-3. You read the pull request. When `test` is green, you merge it, or tell the main session to merge it (`/ship` step 5); no agent merges. This is your only step.
+3. You get one short report. Say “merge” in the chat when `test` is green. The main session merges (`/ship` step 5); no agent merges. After the plan, this is your only step.
+   To merge on GitHub instead, first tap **Ready for review**, because the pull request is a draft. Both ways also start the **Review** workflow, which posts one more comment.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,
