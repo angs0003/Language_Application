@@ -70,18 +70,24 @@ async function statusPr(api, n) {
 /* ---------- the merge gate (docs/loop.md) ---------- */
 // Files that only the owner may let through: the merge rule itself, the guards, the workflows, the test setup and the database definition.
 const OWNER_FILES = [/^\.github\/workflows\//, /^\.claude\/settings[^/]*\.json$/, /^\.claude\/hooks\/guard-/, /^\.claude\/agents\/code-reviewer\.md$/,
-  /^\.claude\/commands\/ship\.md$/, /^docs\/loop\.md$/, /^tools\/gh\.js$/, /^tests\/(gh\.test|run-all)\.js$/, /^playwright\.config\.js$/, /^supabase\.sql$/];
+  /^\.claude\/commands\/ship\.md$/, /^docs\/loop\.md$/, /^tools\/gh\.js$/, /^tests\/(gh\.test|run-all)\.js$/, /^playwright\.config\.js$/, /^eslint\.config\.[cm]?js$/, /^tests\/phone\/screens\.js$/, /^supabase\.sql$/];
 const isTestFile = f => /^tests\//.test(f);
+const isRunName = f => /\.(test|spec)\.js$/.test(f); // tests/run-all.js and Playwright find tests by these endings
+const CHECK_CALL = /\b(check|expect|test|assert[.\w]*)\s*\(/;
 /* Reasons why the changed files need the owner: protected files, and changes that make a test check less. */
 function ownerReasons(files) {
   const out = [];
   for (const f of files) {
     const name = f.filename, old = f.previous_filename || name;
     if (OWNER_FILES.some(re => re.test(name) || re.test(old))) out.push(`${name} is a file that needs the owner`);
+    if (name === "package.json" && (f.patch === undefined || /^[+-]\s*"(test|test:phone|test:phone:area|lint)"\s*:/m.test(f.patch))) out.push("package.json changes a test or lint command");
+    if (isRunName(old) && !isRunName(name)) { out.push(`${old} is renamed so that it no longer runs`); continue; }
     if (!isTestFile(name) && !isTestFile(old)) continue;
     if (f.status === "removed" || (f.status === "renamed" && !isTestFile(name))) { out.push(`${old} is a test file that was removed`); continue; }
     if (f.patch === undefined && f.changes > 0) { out.push(`${name}: GitHub gives no text of the change, so skipped tests cannot be ruled out`); continue; }
-    const added = String(f.patch || "").split("\n").filter(l => l.startsWith("+"));
+    const lines = String(f.patch || "").split("\n"), added = lines.filter(l => l.startsWith("+")), gone = lines.filter(l => l.startsWith("-"));
+    const count = list => list.filter(l => CHECK_CALL.test(l)).length;
+    if (count(gone) > count(added)) out.push(`${name} removes more checks than it adds`);
     if (added.some(l => /\.(skip|only|fixme)\s*\(|\bmaxPrimary\s*:/.test(l))) out.push(`${name} adds a skipped test or a weaker limit`);
     if (/-baseline\.json$/.test(name) && added.some(l => /[\w"]/.test(l.slice(1)))) out.push(`${name} adds accepted breaches`);
   }
@@ -156,19 +162,28 @@ async function mergePr(api, n, opts, io) {
     await io.sleep(o.pollMs);
   }
   log("Deploy workflow: " + deploy);
-  cleanup(pr.head.ref, io, log);
   let live = null;
   if (deploy === "success" && io.live) {
-    for (let i = 0; i < 10; i++) { live = await io.live(m.sha); if (!live.length) break; await io.sleep(o.pollMs); }
+    try { io.git(["fetch", "-q", "origin", "main"]); } catch (e) { log("could not fetch main: " + firstLine(e)); }
+    for (let i = 0; i < 10; i++) {
+      try { live = await io.live(m.sha); } catch (e) { live = ["the live check did not run: " + firstLine(e)]; }
+      if (!live.length) break;
+      await io.sleep(o.pollMs);
+    }
     log(live.length ? "live app: NOT the merged version\n- " + live.join("\n- ") : "live app: serves the merged files");
   }
+  cleanup(pr.head.ref, io, log);
   return { sha: m.sha, deploy, branch: pr.head.ref, live };
 }
+const firstLine = e => String(e.message).split("\n")[0];
+/* Deletes a merged branch and updates main. A step that fails is reported and the next one still runs. */
 function cleanup(branch, io, log) {
   if (!branch || branch === "main" || branch === "master") throw new Error("refusing to delete " + branch);
-  io.git(["checkout", "main"]); io.git(["pull", "-q", "origin", "main"]);
-  for (const a of [["branch", "-d", branch], ["push", "origin", "--delete", branch]]) { try { io.git(a); } catch (e) { (log || (() => {}))("could not run git " + a.join(" ") + ": " + String(e.message).split("\n")[0]); } }
-  (log || (() => {}))(`deleted branch ${branch} (local and remote), main is up to date`);
+  const say = log || (() => {});
+  const run = a => { try { io.git(a); return true; } catch (e) { say("could not run git " + a.join(" ") + ": " + firstLine(e)); return false; } };
+  const main = run(["checkout", "main"]) && run(["pull", "-q", "origin", "main"]);
+  const local = run(["branch", "-d", branch]), remote = run(["push", "origin", "--delete", branch]);
+  say(`branch ${branch}: local ${local ? "deleted" : "NOT deleted"}, remote ${remote ? "deleted" : "NOT deleted"}; main ${main ? "is up to date" : "was NOT updated"}`);
 }
 
 async function main(argv) {

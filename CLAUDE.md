@@ -133,7 +133,8 @@ The repository is public: every Actions log, comment and pull request is public.
    Claude subscription token (`CLAUDE_CODE_OAUTH_TOKEN`). These workflows never receive the Supabase secrets.
 2. **Plan first:** for anything that is not a small fix (under 30 changed lines, one file, no behaviour change), use the
    `planner` subagent, post the plan as a comment and stop. Build only after the owner comments `@claude approved`.
-3. **One issue, one branch, one pull request.** Branch names: `content/...`, `feature/...`, `fix/...`, `chore/...`.
+3. A `@claude` run on GitHub opens the pull request and does not merge it. A local or cloud session finishes it (docs/loop.md, from step 5).
+   **One issue, one branch, one pull request.** Branch names: `content/...`, `feature/...`, `fix/...`, `chore/...`.
    The pull request description lists the changes in numbered points and contains `Closes #N`.
 4. **Never:** push to `main`, run `npm run upload`, change `CACHE`, edit `.github/workflows/` or `.claude/settings.json`
    unless the issue names the file, read the database, or print environment variables.

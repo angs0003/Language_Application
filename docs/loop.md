@@ -9,7 +9,7 @@ The owner says what they want. Agents plan, build, test, review, merge and check
 |---|---|---|
 | 1. Research (only for a larger learning feature or a new technology) | `researcher` | A report in `docs/research/` |
 | 2. User story and screen design (only when a learner sees a difference) | `ux-designer` | Story, persona, acceptance criteria, screen description |
-| 3. Plan (anything that is not a small fix) | `planner` | Written plan with files and tests. The owner approves it (CLAUDE.md section 2, point 1) |
+| 3. Plan (anything that is not a small fix) | `planner` | Written plan with files and tests. For a new feature or a change to how a learner uses the app, the owner approves it first |
 | 4. Build on a branch, with tests | `ui-engineer`, `data-engineer`, `content-writer` or the orchestrator | Every acceptance criterion has a test that fails without the change. A defect fix has a test that shows the defect |
 | 5. Local checks | `test-runner`; `screen-verifier` and `a11y-checker` for a screen; `content-checker` and `content-reviewer` for content; `security-reviewer` for sign-in, sync, database, `config.js`, `sw.js`, hooks or workflows | All pass |
 | 6. Draft pull request and first test runs | `pr-watcher` | GitHub runs `test` twice on the commit |
@@ -31,6 +31,7 @@ All of these, for the final commit of the branch (the commit that is merged):
 1. At least 2 separate runs of the GitHub check `test` succeeded. A push and a pull request each start one run. Each run does
    `npm test`, `npm run lint`, and the phone tests in Chromium and in WebKit.
 2. No `test` run of that commit failed. After a failure, fix the cause in a new commit. Re-running the failed run does not remove it.
+   If the cause was outside the repository (for example a download error), a new commit is still needed: merge `main` or add the lesson.
 3. The branch is not behind `main`. If it is: `git merge origin/main`, push, and repeat steps 5 to 7.
 4. No test was skipped, removed or weakened to make it pass.
 
@@ -41,6 +42,9 @@ If only 1 run exists, re-run that workflow on GitHub so that there are 2. Never 
 1. "Passed twice", points 1 to 3.
 2. The latest recorded review of the final commit is `APPROVED`.
 3. No merge conflict.
+4. "Passed twice", point 4: no skipped or removed test, fewer removed checks than added ones, no changed test or lint command (see "What still needs the owner", points 6 and 7).
+
+The code cannot detect every weaker test (for example an assertion changed to accept anything, or an early exit). `code-reviewer` checks that.
 
 ## What still needs the owner
 
@@ -52,7 +56,8 @@ Ask before any of these. Ask one question, once.
 4. A permission prompt.
 5. A test that needs the owner's real phone.
 6. A change to a file that controls the agents' own safety: `.github/workflows/`, `.claude/settings*.json`, the guard scripts in
-   `.claude/hooks/`, this file, `tools/gh.js`, `tests/gh.test.js`, `tests/run-all.js`, `playwright.config.js`, `supabase.sql`,
+   `.claude/hooks/`, this file, `tools/gh.js`, `tests/gh.test.js`, `tests/run-all.js`, `tests/phone/screens.js`, `playwright.config.js`, `eslint.config.js`,
+   `supabase.sql`, the test and lint commands in `package.json`,
    `.claude/agents/code-reviewer.md`, `.claude/commands/ship.md`.
 7. A skipped or removed test, or a new accepted breach (a baseline entry or `maxPrimary`).
 8. The plan of a new feature, or of a change to how a learner uses the app (before the build, not after).

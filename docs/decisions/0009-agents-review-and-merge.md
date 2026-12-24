@@ -2,7 +2,9 @@
 
 ## Context
 The owner asked on 2026-12-24 that a team of agents does the planning, testing, review and merge, when the tests pass twice.
-This replaces the parts of decisions 0004, 0006 and 0008 that say the owner merges.
+This replaces the parts of decisions 0004, 0005, 0006 and 0008 that say the owner merges.
+Two protected files still have the old wording, because changing them needs the owner to name them: the comment in `.github/workflows/claude.yml`
+and the upload message in `.claude/hooks/guard-release.js`.
 
 ## Decision
 1. The loop and the merge conditions are in docs/loop.md.

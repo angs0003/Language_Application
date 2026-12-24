@@ -103,6 +103,22 @@ const rejects = async (p, re) => { try { await p; return false; } catch (e) { re
   io = mkIo(); io.live = async () => ["sw.js differs"];
   check((await gh.mergePr(fakeApi({}), 5, Object.assign({ yes: true }, fast), io)).live.length === 1, "a live app that differs is reported");
 
+  for (const [f, what] of [[file("package.json", '-    "test": "node tests/run-all.js",\n+    "test": "true",'), "a changed test command"],
+    [file("eslint.config.js", "+ ignores"), "a lint setting"], [file("tests/phone/screens.js", '+    screenX: "no"'), "a skipped screen"],
+    [file("tests/a.test.js", "-check(a, \"b\");"), "a removed check"], [file("tests/phone/x.spec.js", "-  expect(a).toBe(1);"), "a removed expect"],
+    [file("tests/a.js", "", { status: "renamed", previous_filename: "tests/a.test.js", changes: 0 }), "a test renamed so that it does not run"]])
+    check(gh.ownerReasons([f]).length >= 1, "gate: needs the owner: " + what);
+  check(!gh.ownerReasons([file("tests/a.test.js", "-check(a === 1, \"x\");\n+check(a === 2, \"x\");"), file("package.json", '+    "shot": "x"')]).length, "gate: a changed expectation and another script do not need the owner");
+
+  // after the merge: a failing git step or live check does not hide the result
+  const logs = [], broken = { git: a => { if (a[0] === "checkout" || a.includes("--delete")) throw new Error("refused"); return ""; }, sleep: async () => {}, log: t => logs.push(t), live: async () => { throw new Error("no network"); } };
+  const r4 = await gh.mergePr(fakeApi({}), 5, Object.assign({ yes: true }, fast), broken);
+  check(r4.sha === "deadbeef00" && /did not run/.test(r4.live.join()), "a failed cleanup or live check still reports the merge");
+  check(logs.some(l => /remote NOT deleted; main was NOT updated/.test(l)), "a refused delete is not reported as done");
+  const order2 = [], io5 = mkIo(); io5.git = a => { order2.push(a[0]); return ""; }; io5.live = async () => { order2.push("live"); return []; };
+  await gh.mergePr(fakeApi({}), 5, Object.assign({ yes: true }, fast), io5);
+  check(order2.indexOf("live") < order2.indexOf("checkout"), "the live check runs before the cleanup");
+
   // recording a review
   const sc3 = {};
   await gh.recordReview(fakeApi(sc3), 5, { sha: SHA, verdict: "approved", body: "No findings." });
