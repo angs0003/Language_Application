@@ -11,10 +11,12 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 6. Words can be tapped (`openWord`) on “learn” items and on answered cards, never in an open question.
 7. Last card: “Do 10 more” (`tdMore`, shown when `tdCanMore`) and one secondary button: “Start placement quiz” when not placed, otherwise the next step of `planSteps` (lesson or story).
 8. `tdAnswer` refuses an item that is not the shown one (other date, key or type, for example after a sync replaced the list), and the page is drawn again.
+9. While a question is open, answered cards with the same item, text or meaning are not shown (`tdGives`); they return after the answer.
 
 ## The list and its date
 1. A new list is made when there is none or when the stored list is from an earlier date.
 2. A list dated 1 day ahead of this device is kept (another time zone). A list dated more than 1 day ahead is replaced, and it does not win a sync (`tdTooFar`).
+3. When the app is shown again (`visibilitychange`, `pageshow`) and the list is from an earlier date, the page is drawn again with a new list (`tdNewDay`).
 
 ## Sizes
 1. Phone, also sideways: one column.

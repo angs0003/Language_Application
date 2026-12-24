@@ -18,7 +18,7 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
 
   /* Every item of a list, with taps: all right, except one “I do not know” and one wrong answer. */
   async function playList(l) {
-    const types = new Set(); let n = 0, did = 0;
+    const types = new Set(), hid = new Set(); let n = 0, did = 0;
     while (ev(`!tdState("${l}").done`) && n++ < 60) {
       const s = JSON.parse(ev(`JSON.stringify(tdState("${l}"))`)), it = JSON.parse(ev(`JSON.stringify(tdItems("${l}")[${s.next}])`));
       const card = now(); types.add(it.type);
@@ -30,6 +30,15 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
         const detail = $(".td-detail").textContent;
         if (it.type === "say" && detail.includes(it.text)) failures.push(l + ": the details show the answer of a say question: " + it.text);
         if (it.type !== "say" && it.meaning.length > 3 && detail.includes(it.meaning)) failures.push(l + ": the details show the answer: " + it.meaning);
+      }
+      if (it.type !== "learn") {
+        /* The answered cards above must not show the answer of the open question. */
+        const all = JSON.parse(ev(`JSON.stringify(tdItems("${l}"))`)), same = all.filter(x => x.answered && x.k === it.k && x.key === it.key);
+        const list = $(".td-list").textContent, kind = it.rep ? "repeat" : it.type;
+        if (same.some(x => $(`.tddone[data-i="${x.i}"]`))) failures.push(l + ": the card of the open " + kind + " item is shown: " + it.key);
+        if ((it.type === "say" || it.rep) && it.text && list.includes(it.text)) failures.push(l + ": the list shows the text of the open " + kind + " item: " + it.text);
+        if ((it.type === "say" || it.rep) && it.meaning.length > 3 && list.includes(it.meaning)) failures.push(l + ": the list shows the meaning of the open " + kind + " item: " + it.meaning);
+        if (same.length) { if (it.type === "say") hid.add("say"); if (it.rep) hid.add("repeat"); }
       }
       if (it.type === "listen") {
         if (card.textContent.includes(it.text)) failures.push(l + ": the listen item shows the text before “Show the text”");
@@ -45,6 +54,7 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
       }
       if (ev(`S["${l}"].today.ans.length`) !== s.next + 1) failures.push(l + ": the tap did not answer item " + s.next);
     }
+    types.hid = hid;
     return types;
   }
   for (const l of ["ja", "zh"]) {
@@ -52,6 +62,7 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
     check(ev("view.s") === "today" && ev("S.lang") === l && d.body.dataset.lang === l, l + ": the language button keeps the list");
     const types = await playList(l);
     check(["learn", "say", "meaning", "listen"].every(t => types.has(t)), l + ": all travel item types were answered (" + [...types].join(" ") + ")");
+    check(types.hid.has("say") && types.hid.has("repeat"), l + ": “say” and repeat items with an earlier card were checked");
     check(now().textContent.includes("Today’s list is finished") && $(".tdcount").textContent === "List finished", l + ": finish card");
     check(!!btn(now(), "Do 10 more") && !!btn(now(), "Start placement quiz") && $$(".tdnow .btn.pri").length === 1, l + ": “Do 10 more” and the placement quiz");
     check($$(".tdno").length >= 2 && $(".td-list").textContent.includes("You did not know."), l + ": answered cards show the result");
@@ -73,7 +84,8 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
   const before = now().textContent, stored = ev("localStorage.getItem(KEY)");
   dom = await start(w => w.localStorage.setItem("language-steps-v1", stored));
   ({ d, W, click } = tools(dom, failures));
-  check(now().textContent === before && /^3 of /.test($(".tdcount").textContent) && $$(".tddone").length === 2, "after a reload: the same item, the same options, 2 answered");
+  check(now().textContent === before && /^3 of /.test($(".tdcount").textContent) && ev("S.ja.today.ans.length") === 2, "after a reload: the same item, the same options, 2 answered");
+  check(now().dataset.type === "say" && $$(".tddone").length === 1, "the card of the open “say” question is left out");
   /* A sync pull replaces S: the options keep their order. */
   ev("S=normalize(JSON.parse(JSON.stringify(S)));render()");
   check(now().textContent === before, "after S is replaced: the same options in the same order");
@@ -93,6 +105,38 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
   W.speechSynthesis.speak = () => { throw new Error("no sound"); };
   unlock(); $(".tddone [aria-label^='Listen']").click();
   check(!$("#tdnote").hidden && $("#tdnote").textContent.includes("did not play the sound"), "a literal line when the sound did not play");
+
+  /* The word buttons of the details speak the kana of a kanji word */
+  W.speechSynthesis.speak = u => { W.spoken.push(u.text); };
+  const kw = JSON.parse(ev(`JSON.stringify(allWords("ja").find(w=>w.k&&w.k!==w.w))`));
+  ev(`S=normalize({});S.lang="ja";view={s:"today"};render();
+    document.querySelector(".td-detail").innerHTML=tdDetail("ja",[],{type:"learn",tokens:[[${JSON.stringify(kw.w)},${JSON.stringify(kw.r)},"x"]]})`);
+  W.spoken.length = 0; unlock(); $(".td-detail .tdw").click();
+  check(W.spoken[0] === kw.k, "a word button of the details speaks the kana: " + kw.w + " " + W.spoken[0]);
+  W.speechSynthesis.speak = () => { throw new Error("no sound"); };
+  unlock(); $(".td-detail .tdw").click();
+  check(!$("#tdnote").hidden, "a word button: the “did not play” line");
+
+  /* The app stays open overnight */
+  W.speechSynthesis.speak = u => { W.spoken.push(u.text); };
+  ev(`S=normalize({});S.lang="ja";view={s:"today"};render()`);
+  unlock(); btn(now(), "Next").click();
+  for (const [type, target] of [["visibilitychange", "document"], ["pageshow", "window"]]) {
+    ev(`S.ja.today.d="2000-01-01";${target}.dispatchEvent(new Event("${type}"))`);
+    check(ev("S.ja.today.d===tdDate()&&S.ja.today.ans.length===0") && /^1 of /.test($(".tdcount").textContent), type + ": a list of an earlier date is replaced");
+    unlock(); btn(now(), "Next").click();
+  }
+  const kept = now().textContent; ev(`document.dispatchEvent(new Event("visibilitychange"))`);
+  check(now().textContent === kept && ev("S.ja.today.ans.length") === 1, "the list of today stays when the app is shown again");
+
+  /* A stored mistake copy that is not well-formed is dropped; a good one is kept */
+  const good = { k: "gram", question: "q", opts: [{ text: "a", ok: true }, { text: "b" }] };
+  const bad = [null, 5, { k: "gram", opts: [null, null] }, { k: "gram", question: "q", opts: [{ text: "a", ok: true }, null] },
+    { k: "blank", idx: 0, opts: good.opts, sent: { tokens: [["a"], null] } }, { k: "blank", idx: 0, opts: good.opts, sent: {} }];
+  const copies = JSON.parse(ev(`JSON.stringify([${JSON.stringify(bad.concat(good))}].flat().map(x=>{const t=normToday({d:tdDate(),n:1,u:1,ans:[true],items:[{k:"mis",key:"m",type:"mistake",x}]});return "x" in t.items[0];}))`));
+  check(copies.slice(0, -1).every(v => !v) && copies[copies.length - 1], "a bad mistake copy is dropped, a good one is kept");
+  ev(`S=normalize({v:1,lang:"ja",ja:{today:{d:tdDate(),n:1,u:1,ans:[true],items:[{k:"mis",key:"m",type:"mistake",x:{k:"gram",opts:[null,null]}},{k:"phr",key:[...tdPhrases("ja").say.keys()][0],type:"learn"}]}}});view={s:"today"};render()`);
+  check(ev("view.s") === "today" && !!now(), "a list with a bad mistake copy is shown");
 
   /* Menu, tab screens, “Today’s list” */
   unlock(); $(".tdmenub").click();

@@ -103,12 +103,13 @@ function tdSafe(line,it){
   const words=t=>(String(t).toLowerCase().match(/[a-z]{4,}/g)||[]).filter(x=>!TD_COMMON.has(x));
   const answer=new Set(words(it.meaning));return !words(line).some(x=>answer.has(x));
 }
-function tdDetail(l,items,cur){
+/* shown: the answered items that may be on the screen. */
+function tdDetail(l,shown,cur){
   const open=cur&&cur.type!=="learn";
-  const src=cur&&!open?cur:items.filter(x=>x.answered&&!x.gone&&x.tokens&&(!cur||x.key!==cur.key)).pop();
+  const src=cur&&!open?cur:shown.filter(x=>x.tokens&&(!cur||x.key!==cur.key)).pop();
   let h="";
   if(src){
-    const rows=src.tokens.filter(t=>!PUNCT.test(t[0])&&(t[1]||t[2])).map(t=>`<li><button class="tdw" data-a="${A(tdTap(()=>tdSpeak(t[0],l)))}">${tdLang(l,t[0],"tdwt")}<span class="tdwm">${S.settings.showReading&&t[1]?`<span class="small muted">${esc(t[1])}</span><br>`:""}${esc(t[2])}</span>${ico("speaker",18)}</button></li>`).join("");
+    const rows=src.tokens.filter(t=>!PUNCT.test(t[0])&&(t[1]||t[2])).map(t=>`<li><button class="tdw" data-a="${A(tdTap(()=>tdSpeak(typeof kanaOf==="function"?kanaOf(t[0],l):t[0],l)))}">${tdLang(l,t[0],"tdwt")}<span class="tdwm">${S.settings.showReading&&t[1]?`<span class="small muted">${esc(t[1])}</span><br>`:""}${esc(t[2])}</span>${ico("speaker",18)}</button></li>`).join("");
     h+=uiCard(`<h2>${src===cur?"Words of this phrase":"Words of your last answer"}</h2>${src===cur?"":`<p>${tdLang(l,src.text,"cjk2")}<br><span class="small muted">${esc(src.meaning)}</span></p>`}<ul class="tdwords">${rows}</ul>`);
   }
   if(open)h+=uiCard(`<p class="small muted">The words of this item show here after your answer.</p>`);
@@ -122,6 +123,9 @@ function tdDetail(l,items,cur){
 }
 
 /* ---------- The screen ---------- */
+/* While a question is open, an answered card must not give its answer: the same item (a “say” item or a repeat has an earlier card),
+   the same text or the same meaning is left out. The card returns after the answer. */
+const tdGives=(x,cur)=>(x.k===cur.k&&x.key===cur.key)||(!!cur.text&&x.text===cur.text)||(!!cur.meaning&&!!x.meaning&&sameMeaning(x.meaning,cur.meaning));
 function tdMenuHTML(){
   const rows=TABS.map(([k,ic,t])=>uiRow(uiTileIcon(ic),t,"",()=>openFromMenu(k))).join("")+uiRow(uiTileIcon("user"),"Settings","",()=>openFromMenu("settings"));
   return `<button class="scrim" aria-label="Close menu" tabindex="-1" data-a="${A(()=>tdMenu(false))}"></button><div class="sheet tdsheet" role="dialog" aria-label="Menu"><h2>Menu</h2><div class="list">${rows}</div><button class="btn sec full tdclose" data-a="${A(()=>tdMenu(false))}">Close</button></div>`;
@@ -130,9 +134,9 @@ function tdMenuHTML(){
 function tdBottom(){const list=document.querySelector(".td-list");if(list)list.scrollTop=list.scrollHeight;window.scrollTo(0,document.documentElement.scrollHeight);}
 function screenToday(){
   const l=S.lang,v=view,s=tdState(l),items=tdItems(l),cur=s&&!s.done?items[s.next]:null;
-  const done=items.filter(x=>x.answered&&!x.gone).map(x=>tdDone(l,x)).join("");
+  const shown=items.filter(x=>x.answered&&!x.gone&&!(cur&&cur.type!=="learn"&&tdGives(x,cur))),done=shown.map(x=>tdDone(l,x)).join("");
   const note=noteText?uiCard(`<p><strong>${esc(noteText)}</strong></p>`):"";
-  const main=`<h1 class="sr">Today’s list, ${L[l].name}</h1><div class="td"><div class="td-list">${done}</div><aside class="td-detail" aria-label="Details">${tdDetail(l,items,cur)}</aside><div class="td-now">${note}${cur?tdNow(l,cur):tdFinish(l,items,s)}</div></div>`;
+  const main=`<h1 class="sr">Today’s list, ${L[l].name}</h1><div class="td"><div class="td-list">${done}</div><aside class="td-detail" aria-label="Details">${tdDetail(l,shown,cur)}</aside><div class="td-now">${note}${cur?tdNow(l,cur):tdFinish(l,items,s)}</div></div>`;
   const pos=cur?Math.min(s.answered+1,s.total):0,other=LANG_OPTS.find(o=>o[0]!==l),mine=LANG_OPTS.find(o=>o[0]===l);
   const bar=`<div class="tdbar">${uiBar(!s?0:s.answered/s.total*100)}<div class="tdbarrow"><span class="tdcount" aria-live="polite">${cur?`${pos} of ${s.total}`:"List finished"}</span><button class="langb" aria-label="Language: ${mine[2]}. Change to ${other[2]}" data-a="${A(tdTap(()=>setLang(other[0])))}"><span lang="${L[l].hl}">${mine[1]}</span></button><button class="ibtn tdmenub" aria-label="Menu" aria-haspopup="dialog" aria-expanded="${!!v.tdMenu}" data-a="${A(()=>tdMenu(true))}">${ico("menu")}</button></div></div>`;
   const key=[l,s&&s.date,s&&s.answered,s&&s.next,v.tdShow].join("|");
@@ -140,6 +144,13 @@ function screenToday(){
   return {today:true,main,bar,sheet:v.tdMenu?tdMenuHTML():"",back:v.tdMenu?{fn:()=>tdMenu(false)}:null,
     after:()=>{if(v.tdKey!==key){v.tdKey=key;tdBottom();}else{const n=document.querySelector(".td-list");if(n)n.scrollTop=keep;}}};
 }
+/* An app that stays open overnight: when it is shown again, a list from an earlier date is replaced. */
+function tdNewDay(){
+  if(document.visibilityState==="hidden"||view.s!=="today")return;
+  const t=S[S.lang].today;if(t&&t.d<tdDate()){view.tdShow=undefined;render();}
+}
+document.addEventListener("visibilitychange",tdNewDay);
+window.addEventListener("pageshow",tdNewDay);
 window.addEventListener("resize",()=>{if(view.s==="today")tdBottom();});
 /* The browser must not restore an old scroll position when a history entry is removed (System Back). */
 try{history.scrollRestoration="manual";}catch(e){}
