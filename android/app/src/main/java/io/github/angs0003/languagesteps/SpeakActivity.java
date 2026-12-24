@@ -22,7 +22,7 @@ import java.util.Set;
  * A widget cannot speak by itself, and this is the smallest thing Android allows that can.
  */
 public class SpeakActivity extends Activity implements TextToSpeech.OnInitListener {
-    static final String TEXT = "text", LANG = "lang";
+    static final String TEXT = "text", LANG = "lang", LINE = "line";
     private TextToSpeech tts;
     private String text, lang;
 
@@ -35,7 +35,18 @@ public class SpeakActivity extends Activity implements TextToSpeech.OnInitListen
             finish();
             return;
         }
+        showLine(getIntent().getIntExtra(LINE, -1));
         tts = new TextToSpeech(getApplicationContext(), this);
+    }
+
+    /** In Test, the tapped line is now shown in the widget. */
+    private void showLine(int line) {
+        if (line < 0) return;
+        Deck deck = DeckStore.load(this);
+        if (!deck.test() || !deck.lang().equals(lang) || deck.isOpened(line)) return;
+        deck.open(line);
+        DeckStore.save(this, deck);
+        PhraseWidget.updateAll(this, false);
     }
 
     @Override
