@@ -8,3 +8,5 @@ short replies, fillers, ordering, agreeing and refusing, reactions, 你 and 您)
 "Which version is polite?") that reuses the grammar-choice engine; wrong answers are not added to Mistakes. The row is hidden when `CASUAL[lang]` is empty or missing (old cached content). Progress is
 `S[lang].casualDone` = `{lessonIndex: timestamp}`, synced inside `user_settings.data.per[lang]` like `real` (last-write-wins for the whole object, no SQL change). Because the key is the lesson's position,
 **only append new lessons to `CASUAL`; never insert or reorder them.**
+
+The quiz (`startCasualQuiz`) removes a trailing bracketed note from the English of each answer choice; the reading screen keeps it.
