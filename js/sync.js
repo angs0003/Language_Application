@@ -94,7 +94,7 @@ async function dbSession(){const {data}=await DB.auth.getSession();if(!data||!da
   if(data.session.user.id!==dbUser.id)throw new Error("another account is signed in on this device. Close the app and open it again");}
 /* The progress from the database replaces the objects in S. A lesson or review that is open still holds the old objects, so its answers would be lost.
    The pull therefore waits until the Learn, Practise, Listen, Travel or Settings screen is shown. */
-const dbCanMerge=()=>view.s==="home"||view.s==="settings";
+const dbCanMerge=()=>view.s==="home"||view.s==="settings"||view.s==="today";/* the list of today looks its items up by key, so a pull is safe there */
 function dbLater(){clearTimeout(dbT);dbT=setTimeout(dbPush,3000);}
 /* One pull at a time: a second call gets the running one. */
 function dbPull(){if(!dbPulling)dbPulling=dbPullNow().finally(()=>{dbPulling=null;});return dbPulling;}
@@ -110,7 +110,7 @@ async function dbPullNow(){
     dbPulled=true;
     dbMsg="Progress loaded from your account at "+new Date().toLocaleTimeString()+".";
     await dbPullLines();
-    if(view.s==="home"||view.s==="settings")render();
+    if(dbCanMerge())render();
     await dbPush();
   }catch(e){dbMsg="Could not load progress from your account: "+(e.message||e)+". The copy on this device is used.";}
 }

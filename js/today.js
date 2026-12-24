@@ -171,12 +171,15 @@ function tdAnswer(l,index,value){
   }
   save();tdSkipGone(l);return true;
 }
+/* The items that another list of today must not contain: those answered correctly. */
+const tdUsed=t=>new Set(t.items.filter((x,i)=>t.ans[i]===true).map(x=>x.k+"|"+x.key));
+/* True when the current list is finished and "Do 10 more" has items to add. */
+function tdCanMore(l){const t=tdEnsure(l);return !!t&&t.ans.length>=t.items.length&&tdBuild(l,tdUsed(t)).length>0;}
 /* "Do 10 more": adds another list, without the items that were already answered correctly today. Only when the current list is finished.
    Returns false when the list is not finished or there is nothing left. */
 function tdMore(l){
   const t=tdEnsure(l);if(!t||t.ans.length<t.items.length)return false;
-  const used=new Set(t.items.filter((x,i)=>t.ans[i]===true).map(x=>x.k+"|"+x.key));
-  const items=tdBuild(l,used);
+  const items=tdBuild(l,tdUsed(t));
   if(!items.length)return false;
   t.n++;t.items.push(...items.map(x=>Object.assign(x,{s:t.n})));t.u=Date.now();save();return true;
 }

@@ -25,6 +25,8 @@ const DAY=864e5, INTERVAL=[0,1,2,4,8,16];
 const KEY="language-steps-v1";
 const blank=()=>({placed:false,unit:0,done:[],srs:{},custom:[],gen:{},gi:0,ref:{},lc:0,chRead:[],talkDone:{},tripDone:{},tripOpen:{},podDone:{},hist:[],lst:0,lastLesson:[],saved:[],videos:[],videosWatched:{},kana:{},kanji:{},mis:[],real:{},casualDone:{},resume:null,eplines:{},epLast:null,phr:{},today:null});
 const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true,home:""};
+/* The start screen when the setting “Start screen” was not chosen: "list" (the one-page list of today) or "tabs". */
+const TD_DEFAULT="list";
 /* Daily list data (js/today.js). Both functions remove bad data; they are also used for data from the database (js/sync.js). */
 const isObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const isTime=x=>Number.isFinite(x)&&x>=0;

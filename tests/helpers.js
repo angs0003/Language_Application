@@ -47,6 +47,7 @@ function makeDom({ db, failures, setup, url }) {
   const dom = new JSDOM(html, { url: url || "https://app.test/index.html", runScripts: "dangerously", resources: new FileLoader(), virtualConsole: vc, beforeParse(w) {
     w.scrollTo = () => {}; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
     w.speechSynthesis = { speak(u) { setTimeout(() => u.onend && u.onend(), 1); }, cancel() {}, getVoices() { return []; } };
+    w.LS_HOME = "tabs"; // the start screen is the tabs; a test of the list of today removes it in setup
     if (db) w.supabase = { createClient: () => db };
     if (setup) setup(w);
   } });

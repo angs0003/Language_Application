@@ -31,6 +31,7 @@ const server = http.createServer((req, res) => {
       const ctx = await browser.newContext(Object.assign({}, d, { deviceScaleFactor: 2, colorScheme: has("dark") ? "dark" : "light" }));
       const page = await ctx.newPage(), errors = [];
       page.on("pageerror", e => errors.push(e.message));
+      await page.addInitScript(() => { window.LS_HOME = "tabs"; }); // open the list of today with --js "openToday()"
       await page.route("**/config.js", r => r.fulfill({ contentType: "text/javascript", body: "window.LS_CONFIG={};" }));
       await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
       await page.goto(base + "/"); await page.waitForFunction(() => document.querySelectorAll(".tabb").length === 4);
