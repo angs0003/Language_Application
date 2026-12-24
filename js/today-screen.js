@@ -113,7 +113,7 @@ function tdDetail(l,shown,cur){
     const rows=src.tokens.filter(t=>!PUNCT.test(t[0])&&(t[1]||t[2])).map(t=>`<li><button class="tdw" data-a="${A(tdTap(()=>tdSpeak(typeof kanaOf==="function"?kanaOf(t[0],l):t[0],l)))}">${tdLang(l,t[0],"tdwt")}<span class="tdwm">${S.settings.showReading&&t[1]?`<span class="small muted">${esc(t[1])}</span><br>`:""}${esc(t[2])}</span>${ico("speaker",18)}</button></li>`).join("");
     h+=uiCard(`<h2>${src===cur?"Words of this phrase":"Words of your last answer"}</h2>${src===cur?"":`<p>${tdLang(l,src.text,"cjk2")}<br><span class="small muted">${esc(src.meaning)}</span></p>`}<ul class="tdwords">${rows}</ul>`);
   }
-  if(open)h+=uiCard(`<p class="small muted">The words of this item show here after your answer.</p>`);
+  if(open)h+=uiCard(`<p class="small muted">No words show here while a question is open.</p>`);
   const sit=cur&&cur.situation&&TRIP[l].find(x=>x.t===cur.situation);
   if(sit){
     const keep=a=>(a||[]).filter(x=>!open||tdSafe(x,cur)),list=(t,a)=>a.length?`<h2>${t}</h2><ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";

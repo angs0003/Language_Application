@@ -179,7 +179,7 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
   for (const [name, cur] of [["longer word", `{type:"word",key:"a",text:"ありがとう",meaning:"thank you"}`], ["blank item", `{type:"mistake",mk:"blank",key:"b",text:"水をください",meaning:"Water, please.",tokens:[["水","mizu","water"]],idx:0}`], ["other word", `{type:"word",key:"x",text:"駅",meaning:"station"}`]]) {
     const out = detail(cur);
     check(out.split("|")[0] === "" && !out.includes("ありがとう") && !out.includes("thank you") && !out.includes("water"), "open question (" + name + "): no words of the last phrase: " + out);
-    check(out.includes("The words of this item show here after your answer."), "open question (" + name + "): the panel says when the words show");
+    check(out.includes("No words show here while a question is open."), "open question (" + name + "): the panel says why it has no words");
   }
   check(detail("null").includes("Words of your last answer"), "no open question: the words of the last phrase are shown");
 
