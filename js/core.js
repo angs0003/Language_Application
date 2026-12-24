@@ -23,9 +23,22 @@ const DAY=864e5, INTERVAL=[0,1,2,4,8,16];
 
 /* ---------- State and saving ---------- */
 const KEY="language-steps-v1";
-const blank=()=>({placed:false,unit:0,done:[],srs:{},custom:[],gen:{},gi:0,ref:{},lc:0,chRead:[],talkDone:{},tripDone:{},tripOpen:{},podDone:{},hist:[],lst:0,lastLesson:[],saved:[],videos:[],videosWatched:{},kana:{},kanji:{},mis:[],real:{},casualDone:{},resume:null,eplines:{},epLast:null});
-const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true};
-function normalize(d){const s={v:1,updatedAt:d.updatedAt||0,lang:d.lang==="ja"?"ja":"zh",tab:d.tab||"path",lastActive:d.lastActive||0,settings:Object.assign({},DEF,d.settings||{}),zh:Object.assign(blank(),d.zh||{}),ja:Object.assign(blank(),d.ja||{})};for(const l of ["zh","ja"])if(!s[l].real||typeof s[l].real!=="object"||Array.isArray(s[l].real))s[l].real={};for(const l of ["zh","ja"])if(!s[l].casualDone||typeof s[l].casualDone!=="object"||Array.isArray(s[l].casualDone))s[l].casualDone={};const okLp=e=>{if(e&&typeof e==="object"&&"lp"in e&&!(Number.isInteger(e.lp)&&e.lp>=0))delete e.lp;};for(const l of ["zh","ja"]){Object.values(s[l].srs||{}).forEach(okLp);(s[l].saved||[]).forEach(okLp);if(l==="ja")for(const k of ["kana","kanji"])Object.values(s.ja[k]||{}).forEach(okLp);}for(const l of ["zh","ja"])if(!s[l].resume||typeof s[l].resume!=="object"||!Array.isArray(s[l].resume.words))s[l].resume=null;for(const l of ["zh","ja"]){const e=s[l].eplines;if(!e||typeof e!=="object"||Array.isArray(e))s[l].eplines={};else for(const k of Object.keys(e)){const x=e[k];if(!x||typeof x!=="object"||typeof x.heard!=="string"){delete e[k];continue;}okLp(x);}if(!s[l].epLast||typeof s[l].epLast!=="object")s[l].epLast=null;}return s;}
+const blank=()=>({placed:false,unit:0,done:[],srs:{},custom:[],gen:{},gi:0,ref:{},lc:0,chRead:[],talkDone:{},tripDone:{},tripOpen:{},podDone:{},hist:[],lst:0,lastLesson:[],saved:[],videos:[],videosWatched:{},kana:{},kanji:{},mis:[],real:{},casualDone:{},resume:null,eplines:{},epLast:null,phr:{},today:null});
+const DEF={showReading:true,showEnglish:true,slow:false,speaking:true,speakMode:"",size:5,gloss:false,vib:true,speed:1,sub:"both",autoPause:false,furi:"fade",hlWord:true,autoRead:true,home:""};
+/* Daily list data (js/today.js). Both functions remove bad data; they are also used for data from the database (js/sync.js). */
+const isObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const isTime=x=>Number.isFinite(x)&&x>=0;
+/* phr: {phraseText:{b,d,u,lp}} */
+function normPhr(p){const out={};if(!isObj(p))return out;for(const [k,e] of Object.entries(p)){if(k==="__proto__"||!isObj(e)||!Number.isInteger(e.b)||e.b<0||e.b>5||!isTime(e.d)||!isTime(e.u))continue;out[k]={b:e.b,d:e.d,u:e.u};if(Number.isInteger(e.lp)&&e.lp>=0)out[k].lp=e.lp;}return out;}
+/* today: {d,n,items,ans,u}, or null when any part is wrong (answers belong to items by position). */
+function normToday(t){
+  if(!isObj(t)||typeof t.d!=="string"||!/^\d{4}-\d\d-\d\d$/.test(t.d)||!Number.isInteger(t.n)||t.n<1||!isTime(t.u)||!Array.isArray(t.items)||!Array.isArray(t.ans)||t.ans.length>t.items.length)return null;
+  if(!t.items.every(x=>isObj(x)&&["phr","word","saved","mis"].includes(x.k)&&typeof x.key==="string"&&["learn","say","meaning","listen","word","saved","mistake"].includes(x.type)))return null;
+  if(!t.ans.every(a=>a===true||a===false||a===null||a==="seen"))return null;
+  return t;
+}
+const normHome=h=>h==="list"||h==="tabs"?h:"";/* "" is the default of the app */
+function normalize(d){const s={v:1,updatedAt:d.updatedAt||0,lang:d.lang==="ja"?"ja":"zh",tab:d.tab||"path",lastActive:d.lastActive||0,settings:Object.assign({},DEF,d.settings||{}),zh:Object.assign(blank(),d.zh||{}),ja:Object.assign(blank(),d.ja||{})};for(const l of ["zh","ja"])if(!s[l].real||typeof s[l].real!=="object"||Array.isArray(s[l].real))s[l].real={};for(const l of ["zh","ja"])if(!s[l].casualDone||typeof s[l].casualDone!=="object"||Array.isArray(s[l].casualDone))s[l].casualDone={};const okLp=e=>{if(e&&typeof e==="object"&&"lp"in e&&!(Number.isInteger(e.lp)&&e.lp>=0))delete e.lp;};for(const l of ["zh","ja"]){Object.values(s[l].srs||{}).forEach(okLp);(s[l].saved||[]).forEach(okLp);if(l==="ja")for(const k of ["kana","kanji"])Object.values(s.ja[k]||{}).forEach(okLp);}for(const l of ["zh","ja"])if(!s[l].resume||typeof s[l].resume!=="object"||!Array.isArray(s[l].resume.words))s[l].resume=null;for(const l of ["zh","ja"]){const e=s[l].eplines;if(!e||typeof e!=="object"||Array.isArray(e))s[l].eplines={};else for(const k of Object.keys(e)){const x=e[k];if(!x||typeof x!=="object"||typeof x.heard!=="string"){delete e[k];continue;}okLp(x);}if(!s[l].epLast||typeof s[l].epLast!=="object")s[l].epLast=null;}for(const l of ["zh","ja"]){s[l].phr=normPhr(s[l].phr);s[l].today=normToday(s[l].today);}s.settings.home=normHome(s.settings.home);return s;}
 let S=normalize({});
 try{const t=localStorage.getItem(KEY);if(t){const d=JSON.parse(t);if(d&&d.v===1)S=normalize(d);}}catch(e){}
 let dbRef=null,dbBusy=false,dbPending=false,storeWhere="this browser";

@@ -25,7 +25,7 @@ function stateRows(st,uid){
     Object.keys(s.podDone||{}).filter(k=>s.podDone[k]).forEach(k=>acts.push({user_id:uid,lang:l,kind:"podcast",key:String(k)}));
     (s.grDone||[]).forEach(g=>acts.push({user_id:uid,lang:l,kind:"grammar",key:String(g)}));
   }
-  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume,epLast:s.epLast};}
+  const per={};for(const l of ["zh","ja"]){const s=st[l];per[l]={placed:s.placed,gi:s.gi,lc:s.lc,lst:s.lst,hist:s.hist,lastLesson:s.lastLesson,videos:s.videos,videosWatched:s.videosWatched,mis:s.mis,real:s.real,casualDone:s.casualDone,resume:s.resume,epLast:s.epLast,phr:s.phr,today:s.today};}
   const settings={user_id:uid,data:{v:1,lang:st.lang,tab:st.tab,settings:st.settings,per,lastActive:st.lastActive},updated_at:iso(st.updatedAt||Date.now())};
   const lines=[];for(const l of ["zh","ja"])Object.values(st[l].eplines||{}).forEach(x=>lines.push(epRow(x,l,uid)));
   return {words,acts,settings,lines};
@@ -54,13 +54,24 @@ function takeSettings(out,d,base){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),take=(to,k,from,was)=>{if(from[k]!==undefined&&(!was||same(to[k],was[k])))to[k]=from[k];};
   if(d.lang)take(out,"lang",d,base);if(d.tab)take(out,"tab",d,base);
   out.settings=Object.assign({},out.settings);for(const k in d.settings||{})take(out.settings,k,d.settings,base&&(base.settings||{}));
-  for(const l of ["zh","ja"])for(const k in (d.per&&d.per[l])||{})take(out[l],k,d.per[l],base&&((base.per||{})[l]||{}));
+  for(const l of ["zh","ja"])for(const k in (d.per&&d.per[l])||{})if(k!=="phr"&&k!=="today")take(out[l],k,d.per[l],base&&((base.per||{})[l]||{}));
+}
+/* Daily list and phrase timing are merged on every pull, also when this device saved later than the database, so that no answer is lost:
+   each phrase from the side with the newer u; the list of the later date; on the same date the one with more answers, then the newer u. */
+function mergeToday(out,d){
+  for(const l of ["zh","ja"]){
+    const r=(d.per&&d.per[l])||{},s=out[l];
+    for(const [k,e] of Object.entries(normPhr(r.phr)))if(!s.phr[k]||e.u>s.phr[k].u)s.phr[k]=e;
+    const a=s.today,b=normToday(r.today);
+    if(b&&(!a||(b.d!==a.d?b.d>a.d:b.ans.length!==a.ans.length?b.ans.length>a.ans.length:b.u>a.u)))s.today=b;
+  }
 }
 function mergeRemote(st,rw,ra,rs,rl,base){
   /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
   if(rl)epMerge(out,rl);
-  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);}
+  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);out.settings.home=normHome(out.settings.home);}
+  if(rs&&rs.data)mergeToday(out,rs.data);
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
     const sv=(s.saved||[]).find(x=>x.w===r.word),su=sv?(sv.u||sv.t||1):0;
     if(ru>=Math.max(lu,su)){
