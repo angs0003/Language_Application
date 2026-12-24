@@ -109,6 +109,8 @@ export async function callTool(name, args, db, now) {
     for (const w of list(a.words, "words", 20)) {
       const word = text(w && w.word, "word", 40);
       if (word.includes("|")) throw new InputError("word must not contain the character |.");
+      /* Latin letters only: not a Chinese or Japanese word, and a name such as "constructor" breaks the app's sync. */
+      if (/^[A-Za-z_]+$/.test(word)) throw new InputError("word must be written in Chinese or Japanese characters.");
       rows.set(word, { lang, word, box: 0, due: null, saved: true, reading: text(w.reading, "reading", 80), meaning: text(w.meaning, "meaning", 200),
         sentence: text(w.example, "example", 200), source: "Claude", saved_box: 0, saved_due: null, saved_at: at, lapses: 0, saved_lapses: 0, updated_at: ADDED_AT });
     }

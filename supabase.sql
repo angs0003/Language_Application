@@ -142,7 +142,7 @@ end $$;
 --    no review history, and the old update time. Any other row could make the app delete or replace real progress.
 create policy "no oauth insert" on public.word_progress as restrictive for insert to authenticated with check (
   (auth.jwt() ->> 'client_id') is null or (
-    lang in ('zh', 'ja') and position('|' in word) = 0 and char_length(word) between 1 and 40
+    lang in ('zh', 'ja') and position('|' in word) = 0 and char_length(word) between 1 and 40 and word !~ '^[A-Za-z_]+$'
     and box = 0 and due is null and saved and saved_box = 0 and saved_due is null
     and lapses = 0 and saved_lapses = 0 and sentence_tokens is null and source = 'Claude'
     and updated_at = timestamptz '1970-01-02 00:00:00+00'

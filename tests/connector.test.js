@@ -61,6 +61,7 @@ async function fakeFetch(url, init = {}) {
   ok(fire.user_id === "u1" && fire.saved && fire.updated_at === ADDED_AT && fire.sentence === "这是火。", "the added word belongs to the signed-in user and has the old update time");
   ok(calls.every(x => x.method === "GET" || x.method === "POST"), "the connector sends no change and no delete request");
   ok((await call("add_words", { language: "chinese", words: [w("土", "")] })).error, "a word without an example is refused");
+  ok((await call("add_words", { language: "chinese", words: [w("constructor", "x。")] })).error, "a word of Latin letters only is refused");
   ok((await call("save_note", { language: "french", kind: "note", text: "x" })).error, "another language is refused");
   ok((await call("save_note", { language: "chinese", kind: "note", text: "Practised ordering tea." })).data.saved, "save_note");
   ok((await call("list_notes", { language: "chinese" })).data.notes[0].text === "Practised ordering tea.", "list_notes");
