@@ -169,7 +169,7 @@ async function dbSignOut(){
   dbOk=false;await dbPush();
   for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
   if(!dbOk)return stay("The progress on this device could not be saved to your account. Check the internet connection, then tap Sign out again.");
-  if(["zh","ja"].some(l=>Object.values(S[l].eplines||{}).some(x=>x.op)))return stay("Some episode lines are only on this device, and sign out would delete them.");
+  if(["zh","ja"].some(l=>Object.values(S[l].eplines||{}).some(x=>x.op&&x.op!=="del")))return stay("Some episode lines are only on this device, and sign out would delete them."+(epDb.msg?" "+epDb.msg:""));
   let error;try{error=((await DB.auth.signOut())||{}).error;}catch(e){error=e;}
   if(error)return stay("The sign out did not reach the database. Check the internet connection, then tap Sign out again.");
   try{localStorage.removeItem(KEY);localStorage.removeItem("ls-content-cache");}catch(e){}location.reload();
