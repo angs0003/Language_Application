@@ -1,4 +1,4 @@
-/* Rows with a text column and a status or a button, measured on the screen: a long meaning or title wraps. No screen scrolls sideways, the play button stays
+/* Rows with a text column and a status or a button, and the kanji card, measured on the screen: a long meaning or title wraps. No screen scrolls sideways, the play button stays
    on the screen, no English word is split while it fits its column, and a short status text stays on one line while it fits. Both languages, both phones (the
    Playwright projects) and a width of 320 px. Every theme is opened: the screen registry opens only the first one. */
 const { test, expect } = require("@playwright/test");
@@ -39,9 +39,20 @@ const addMeasure = (page, width) => page.evaluate(vw => {
   out.measure = where => {
     const bad = text => out.bad.push(`${where}: ${text}`);
     const wide = document.documentElement.scrollWidth - vw;
-    /* One known fault that is not a row: at 320 px the meaning “Unpreparedness” beside the stroke picture (.kcard) is wider than its column, by 8 px. */
-    const known = vw === 320 && where === "Kanji card 虚" && wide <= 8;
-    if (wide > 1 && !known) bad(`sideways scrolling by ${wide} px`);
+    if (wide > 1) bad(`sideways scrolling by ${wide} px`);
+    /* The kanji card: the text column beside the stroke picture. */
+    document.querySelectorAll("#main .kcard").forEach(card => {
+      const text = card.lastElementChild, room = column(card, text);
+      nodes(text).forEach(n => {
+        for (const m of n.data.matchAll(/[^\s\-\u3000-\u30ff\u4e00-\u9fff]*[A-Za-zÀ-ɏ][^\s\-\u3000-\u30ff\u4e00-\u9fff]*/g)) {
+          /* a word with its brackets and comma, which stay with it; a line may break after a hyphen and beside Japanese characters */
+          const rects = rangeOf(n, m.index, m.index + m[0].length);
+          out.texts++;
+          if (rects.some(r => r.right > card.getBoundingClientRect().right + 0.5)) bad(`the word “${m[0]}” goes past the card`);
+          if (lineCount(rects) > 1 && rects.reduce((s, r) => s + r.width, 0) <= room - 1) bad(`the word “${m[0]}” is split although it fits its column (${Math.round(room)} px)`);
+        }
+      });
+    });
     document.querySelectorAll("#main .units li").forEach(li => {
       if (!li.getClientRects().length) return; // hidden by the search
       const holder = li.firstElementChild;
@@ -95,7 +106,7 @@ const SCREENS = {
   "Lesson: summary": "for(let i=0;i<themes(S.lang).length;i++){const t=themes(S.lang)[i];if(!t.words)continue;startLesson(t.words,t.title,true);view.quiz.forEach((q,j)=>{q.answered=true;q.correct=!!(j%2);});view.step=5;view.i=0;render();await 0;rows.measure('Lesson summary, theme '+(i+1));}"
 };
 /* Japanese only. */
-const KANJI = "{const chars=[...new Set(themes('ja').flatMap(t=>(t.words||[]).flatMap(w=>[...w.w])))].filter(c=>kanjiByChar(c));for(const c of chars){openKanji(c);await 0;rows.measure('Kanji card '+c);}}";
+const KANJI = "{for(const {c} of KJ()){openKanji(c);await 0;rows.measure('Kanji card '+c);}}";
 
 for (const lang of ["ja", "zh"]) for (const narrow of [false, true]) {
   test(`${lang} long texts in rows wrap, ${narrow ? "320 px" : "phone width"}`, async ({ page }) => {
