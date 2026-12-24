@@ -19,8 +19,8 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/add-part ja 2 2` | Write Japanese Level 2, Part 2 (150 words, 10 grammar points, 15 chapters), reviewed and tested, not released |
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
-| `/release` | Security check, tests, commit to a branch, open a pull request (you merge; the Deploy workflow publishes) |
-| `/ship` | Runs by itself after a build on your computer: screen check, code and security review, fixes, docs, draft pull request, CI. Then merge after you say so, Deploy, cleanup |
+| `/release` | Security check, tests, commit to a branch, open a pull request (you merge, or tell the main session to merge through `/ship` step 5; no agent merges; the Deploy workflow publishes) |
+| `/ship` | Runs by itself after a build on your computer: tests and lint through test-runner, screen-verifier and a11y-checker for a screen change, code and security review, fixes, docs, draft pull request through pr-watcher, CI. Then merge after you say so, Deploy, cleanup |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -48,14 +48,35 @@ Improvement commands:
 | `content-reviewer` | Reviews naturalness, register, consistency and level fit on a sample (opus) | nothing (read-only) |
 | `screen-verifier` | Screenshots on both phones in both languages, checked against the design rules | `tmp/shots/` only |
 | `ui-engineer` | Screens, components, styles; keeps the design rules | `js/`, `index.html` |
-| `test-runner` | Runs tests and explains failures | nothing |
-| `pr-watcher` | Pushes the branch, opens a draft pull request with `tools/gh.js`, reports the checks (haiku); never merges | `tmp/pr-body.md` only |
+| `test-runner` | Runs tests and lint, explains failures (lint warnings only as a count) | nothing |
+| `pr-watcher` | Pushes the branch, opens a pull request with `tools/gh.js` (draft, or ready when you ask for ready), reports the checks (haiku); never merges | `tmp/pr-body.md` only |
 | `coach` | Improves the team setup from evidence (retrospectives) | `CLAUDE.md`, `.claude/`, `docs/decisions/`, new test checks |
 | `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` and `/ship` | nothing (read-only) |
 | `video-curator` | Finds and checks YouTube videos against fixed rules and writes the entry text; the content-writer adds approved ones | nothing (read-only) |
 | `data-engineer` | Tables, security rules, progress sync, sync tests | `supabase.sql`, `js/sync.js`, `js/content-rows.js`, `tests/sync.test.js`, `normalize()` |
 
 Example: "Use the ui-engineer subagent to add a Hanzi section to the Practise tab, following the kanji section."
+
+## 3a. Who does each role
+
+| Role | Who |
+|---|---|
+| Plan | planner |
+| App code, UI | ui-engineer |
+| Database, sync, supabase.sql (comments included) | data-engineer |
+| Content | content-writer, content-checker, content-reviewer |
+| Videos | video-curator |
+| Tests, QA, lint | test-runner |
+| Screenshots | screen-verifier |
+| Independent code review | a general-purpose agent, read-only, in /ship for every change |
+| Accessibility | a11y-checker (in /ship for screen changes) |
+| Security | security-reviewer (in /release, and in /ship for every change outside content/ and docs/) |
+| Dependencies | dep-scanner reports; ui-engineer edits package.json after the report and the owner's approval |
+| Research | researcher |
+| Team setup | coach |
+| Open pull request, watch checks | pr-watcher (draft, or ready when the owner asks) |
+| Merge | main session through /ship step 5, only after the owner's own message; no agent merges |
+| Docs | docs-keeper (shared docs), the implementer (its own docs/features file) |
 
 ## 4. Hooks (run automatically)
 
@@ -84,6 +105,10 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
   CC-CEDICT and JMdict and posts the report as a comment. Report only. On your computer: `npm run dict:get` once, then `npm run dict`.
 - `.github/workflows/deploy.yml`: after a merge to `main`, GitHub tests again, uploads content (only if a file under `content/` changed),
   sets the cache version and publishes the app. If any step fails, nothing is published.
+- `.github/workflows/keep-database-active.yml`: 4 times a day, GitHub reads from the database once, so that Supabase does not pause the free
+  project for low activity. It changes no data. A failed run means that the database did not answer: open the Supabase dashboard and check
+  whether the project is paused. GitHub turns this workflow off after 60 days without repository activity. To turn it on again: Actions →
+  Keep database active → **Enable workflow**.
 
 ## 7. Habits that keep quality high
 
@@ -98,7 +123,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 1. You approve the plan. Claude Code builds it on a branch, the team reviews it, Claude Code fixes the findings and opens a draft pull request (`/ship`, steps 1 to 4). You do nothing in this part.
 2. GitHub runs the `test` check on the pull request.
-3. You get one short report. Say “merge” in the chat when `test` is green. After the plan, this is the only manual step.
+3. You get one short report. Say “merge” in the chat when `test` is green. The main session merges (`/ship` step 5); no agent merges. After the plan, this is your only step.
    To merge on GitHub instead, first tap **Ready for review**, because the pull request is a draft. Both ways also start the **Review** workflow, which posts one more comment.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.

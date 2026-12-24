@@ -13,7 +13,7 @@ Moved from CLAUDE.md section 3. The approved design is on the owner's design can
 4. **No emoji in the interface.** Use the line icons in `ICONS` (js/ui.js) through `ico(name)`, and the status marks
    `STATUS.ok / half / todo / no`. No emoji appears in `js/*.js` or index.html outside comments (tests/no-emoji.test.js fails otherwise).
    `deEmoji()` stays only as a safety net; do not rely on it for new code. `PLAY` is `ico("speaker",20)` (js/ui.js). Tuple slots that once held an emoji
-   are `""` (js/path.js step info, `LIB`, `SECS`, `SITS`, `STEPS`).
+   are `""` (js/path.js step info, `LIB`, `SITS`, `STEPS`).
    Count text uses `plural(n,one,many)` (js/core.js): `plural(1,"word")` is “1 word”, `plural(0,"word")` is “0 words”; pass the plural form for irregular nouns.
 5. **Components** (js/ui.js): `uiCard`, `uiLabel`, `uiBtn` (styles `pri`, `sec`, `link` only), `uiSeg`, `uiRow`,
    `uiTileIcon`, `uiTileChar`, `uiBar`, plus `.ibtn` icon buttons and `.tile` content tiles. Every icon-only button needs an `aria-label`.

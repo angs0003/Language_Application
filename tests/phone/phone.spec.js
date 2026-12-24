@@ -324,6 +324,27 @@ for (const lang of ["ja", "zh"]) {
     await page.goBack(); await expect.poll(() => page.url()).toBe("about:blank");
     expect(errors, "script errors").toEqual([]);
   });
+  // Settings > Your data: a real download, made on the device
+  test(`${lang} Settings: Download my data`, async ({ page }) => {
+    const errors = await openApp(page, lang);
+    await page.evaluate(l => { S[l].placed = true; save(); render(); }, lang);
+    await page.locator("[aria-label='Profile and settings']").click();
+    const button = page.locator("#main button", { hasText: "Download my data" });
+    const before = await page.evaluate(() => JSON.stringify(S)), sent = [];
+    page.on("request", r => { if (!r.url().startsWith("blob:")) sent.push(r.url()); });
+    const [file, name] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => dataFileName(new Date())), button.click()]);
+    expect(file.suggestedFilename()).toBe(name);
+    const data = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
+    expect(data.progress).toEqual(JSON.parse(before));
+    await expect(page.locator("#main [role=status]")).toHaveText(`The file was made: ${name}`);
+    await expect(page.locator("#main [role=status]")).toBeInViewport();
+    expect(await page.evaluate(() => JSON.stringify(S)), "progress is not changed").toBe(before);
+    expect(sent, "requests sent by the tap").toEqual([]);
+    await checkScreen(page, `${lang} Settings`); // the same screen as in the registry, now with the line of text
+    await page.addStyleTag({ content: "*{font-family:'Courier New',monospace !important}" });
+    expect(await page.evaluate(vw => document.documentElement.scrollWidth - vw, page.viewportSize().width), "with a wide font the file name does not push the page sideways").toBeLessThanOrEqual(1);
+    expect(errors, "script errors").toEqual([]);
+  });
   test(`${lang} first lesson screen`, async ({ page }) => {
     const errors = await openApp(page, lang);
     await page.evaluate(l => { S[l].placed = true; save(); render(); }, lang);/* without a placement the first card opens the placement quiz, not a lesson */
