@@ -119,7 +119,9 @@ export async function callTool(name, args, db, now) {
       words_answered_wrong: FILTERS.difficult(rows).length, words_in_my_words: rows.filter(x => x.r.saved).length,
       most_difficult: FILTERS.difficult(rows).slice(0, 15).map(x => x.s), finished_items: finished, newest_notes: latest,
       travel_phrases: trip ? { practised: trip.phrases.length, due_now: PHRASES.due(trip.phrases).length, strong: PHRASES.strong(trip.phrases).length,
-        answered_wrong: PHRASES.difficult(trip.phrases).length, most_difficult: PHRASES.difficult(trip.phrases).slice(0, 15).map(shown), todays_list: trip.today } : "could not be read" };
+        answered_wrong: PHRASES.difficult(trip.phrases).length, most_difficult: PHRASES.difficult(trip.phrases).slice(0, 15).map(shown) } : "could not be read",
+      /* The list on the start screen: travel phrases, words and earlier mistakes together. */
+      todays_list: trip ? trip.today : null };
   }
   if (name === "list_travel_phrases") {
     const trip = await travel(db, lang, now);

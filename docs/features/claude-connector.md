@@ -30,7 +30,7 @@ note or a recommendation. There is no tool and no database permission that chang
    an OAuth token there for password and email changes. Check the version before the OAuth server is turned on.
 6. The token can read `word_progress`, `activity`, `coach_notes`, `content` and the account email.
 7. Travel phrase progress is in `user_settings`, which the token cannot read. The database function
-   `connector_travel` returns only `phr` and `today` of the user's own row. It reads only.
+   `connector_travel` returns only `phr`, and the date, answers and item kinds of today's list, of the user's own row. It reads only.
 8. No secret is stored in the repository or in Claude. The function uses the public key only.
 
 ## Sync rules

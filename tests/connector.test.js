@@ -59,7 +59,7 @@ async function fakeFetch(url, init = {}) {
   ok(p.words === 2 && p.words_due_now === 1 && p.words_strong === 1 && p.words_answered_wrong === 1 && p.finished_items.chapter === 1, "get_progress counts the words");
   ok((await call("list_words", { language: "chinese", filter: "difficult" })).data.words[0].word === "水", "list_words difficult");
   const tp = p.travel_phrases;
-  ok(tp.practised === 2 && tp.due_now === 1 && tp.strong === 1 && tp.answered_wrong === 1 && tp.todays_list.answered_correct === 1 && tp.todays_list.answered_wrong === 1, "get_progress counts the travel phrases and today's list");
+  ok(tp.practised === 2 && tp.due_now === 1 && tp.strong === 1 && tp.answered_wrong === 1 && p.todays_list.answered_correct === 1 && p.todays_list.answered_wrong === 1, "get_progress counts the travel phrases and today's list");
   const hard = (await call("list_travel_phrases", { language: "chinese", filter: "difficult" })).data;
   ok(hard.total === 1 && hard.phrases[0].phrase === "请给我水。" && hard.phrases[0].wrong === 2, "list_travel_phrases difficult");
   ok((await call("get_progress", { language: "japanese" })).data.travel_phrases.practised === 0, "a language without phrase progress gives 0");
@@ -93,7 +93,7 @@ async function fakeFetch(url, init = {}) {
   ok(sql.includes("grant select, insert on public.coach_notes to authenticated;"), "database rules: the notes table is open to signed-in users, for reading and adding only");
 
   const fn = (sql.match(/create or replace function public\.connector_travel\(\).*?\$\$;/) || [""])[0];
-  ok(fn.includes("stable security definer set search_path = ''") && fn.includes("where user_id = auth.uid()") && !/insert|update|delete/.test(fn) && sql.includes("revoke all on function public.connector_travel() from public, anon;"), "database rules: the phrase function reads only the signed-in user's own row and is closed to visitors");
+  ok(fn.includes("stable security definer set search_path = ''") && fn.includes("where user_id = auth.uid()") && !/insert|update|delete/.test(fn) && sql.includes("revoke all on function public.connector_travel() from public, anon;") && !fn.includes(",today}'") && !fn.includes("'mis"), "database rules: the phrase function reads only the signed-in user's own row and is closed to visitors");
 
   /* The app: the added word appears in My words and is due; progress on the device wins over an added word. */
   const failures = [], app = makeDom({ failures });
