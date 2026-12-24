@@ -99,7 +99,8 @@ function screenEpList(){
         <div class="inline">${x.note?`<button class="btn sec" data-a="${A(()=>openEpCapture(x.id))}">Retype</button>`:""}${ask?`<button class="btn sec" data-a="${A(()=>{epDelete(x.id);v.del=null;render();})}">Yes, delete this line</button><button class="btn link" data-a="${A(()=>{v.del=null;render();})}">Keep it</button>`:`<button class="btn link" data-a="${A(()=>{v.del=x.id;render();})}">Delete</button>`}</div></div>`;}).join(""),"list");
   }
   r.main=h;
-  r.next=c.ready?{label:"Start "+plural(Math.min(EP_N,c.ready),"line"),fn:epStart}:{label:"Capture a line",fn:()=>openEpCapture()};
+  const k=c.ready?epPick(l,EP_N).length:0;/* the number the session really has (epPick allows one child-speech line) */
+  r.next=k?{label:"Start "+plural(k,"line"),fn:epStart}:{label:"Capture a line",fn:()=>openEpCapture()};
   return r;
 }
 
@@ -127,22 +128,26 @@ async function epRecord(v){
     mr.start();render();
   }catch(e){v.recBusy=false;v.rec=null;if(!epRecLive(v,tok))return;v.msg="The microphone is not available. Say the line out loud and compare it by ear.";render();}
 }
+/* Speech recognition belongs to one line on the Say step: a result that arrives after the learner left that step is ignored. */
 function epCheck(v){
   if(!SR){v.msg="Speech recognition is not available in this browser.";render();return;}
-  const r=new SR();r.lang=L.ja.code;r.interimResults=false;r.maxAlternatives=1;let fin=false;v.msg="Listening…";render();
-  r.onresult=e=>{if(fin)return;fin=true;v.heardTry=String(e.results[0][0].transcript||"");v.msg="";render();};
-  r.onerror=e=>{if(fin)return;fin=true;v.msg=e.error==="no-speech"?"No speech was heard.":"Speech recognition stopped (“"+e.error+"”).";render();};
-  r.onend=()=>{if(fin)return;fin=true;v.msg="No speech was heard.";render();};
-  try{r.start();}catch(e){fin=true;v.msg="Speech recognition could not start.";render();}
+  epStopCheck(v);const tok=v.srTok,live=()=>view===v&&v.phase==="say"&&v.srTok===tok;
+  const r=new SR();v.sr=r;r.lang=L.ja.code;r.interimResults=false;r.maxAlternatives=1;let fin=false;v.msg="Listening…";render();
+  const end=()=>{fin=true;if(v.sr===r)v.sr=null;return live();};
+  r.onresult=e=>{if(fin||!end())return;v.heardTry=String(e.results[0][0].transcript||"");v.msg="";render();};
+  r.onerror=e=>{if(fin||!end())return;v.msg=e.error==="no-speech"?"No speech was heard.":"Speech recognition stopped (“"+e.error+"”).";render();};
+  r.onend=()=>{if(fin||!end())return;v.msg="No speech was heard.";render();};
+  try{r.start();}catch(e){if(!end())return;v.msg="Speech recognition could not start.";render();}
 }
+function epStopCheck(v){if(!v)return;v.srTok=(v.srTok||0)+1;const r=v.sr;v.sr=null;if(r){try{r.abort();}catch{/* already stopped */}}}
 /* Stops a running recording and frees the last one, so the microphone is never left on after the Say step. */
 function epRecLive(v,tok){return view===v&&v.phase==="say"&&v.recTok===tok;}
 function epStopRec(v){if(!v)return;v.recTok=(v.recTok||0)+1;const r=v.rec;if(!r)return;r.gone=true;if(r.recording){try{r.mr.stop();}catch(e){}}if(r.url)URL.revokeObjectURL(r.url);v.rec=null;}
-function epLeave(v,fn){epStopRec(v);fn();}
-function epGo(v,phase){if(phase!=="say")epStopRec(v);v.phase=phase;v.msg="";render();window.scrollTo(0,0);}
+function epLeave(v,fn){epStopRec(v);epStopCheck(v);fn();}
+function epGo(v,phase){if(phase!=="say"){epStopRec(v);epStopCheck(v);}v.phase=phase;v.msg="";render();window.scrollTo(0,0);}
 function epNext(v,ok){
   const x=epCur(v);if(x){epGrade(x,ok);if(ok)v.okN++;else v.again++;}
-  epStopRec(v);
+  epStopRec(v);epStopCheck(v);
   v.k++;v.phase="hear";v.heardTry="";v.msg="";render();window.scrollTo(0,0);
   const n=epCur(v);if(n&&S.settings.autoRead!==false)epSay(n.heard);
 }
@@ -152,7 +157,7 @@ function screenEpSession(){
   if(!n){r.prog="";r.main=uiCard(`<h2>No lines are ready</h2><p style="margin:0">Capture lines from an episode first. renhome prepares them, then they appear here.</p>`);r.next={label:"Capture a line",fn:()=>openEpCapture()};return r;}
   if(v.k>=n||!x){
     r.prog=`<div class="ptext">Session finished</div><div class="bar"><i style="width:100%"></i></div>`;r.back={label:"Back",dis:true};
-    r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+(v.again===1?" comes":" come")+" back tomorrow. ":""}The others come back later, at longer gaps.</p>`,"tint");
+    r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+(v.again===1?" comes":" come")+" back tomorrow. ":""}${v.again<n?"The others come back later, at longer gaps.":""}</p>`,"tint");
     r.next={label:"Back to Listen",fn:()=>setTab("listen")};return r;
   }
   const step=v.phase==="hear"?1:v.phase==="say"?2:3;

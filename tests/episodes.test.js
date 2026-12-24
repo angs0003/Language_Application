@@ -41,6 +41,10 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
     [["a","とても長い一行です",["x"],"polite"],["b","短い",["x","y"],"casual"],["c","子ども1",["x"],"child"],["dd","子ども2",["x"],"child"],["e","多い",["p","q","r","s"],"casual"],["f","少し多い",["p","q","r"],"casual"],["g","全部",[],"casual"]]
       .forEach(([id,h,nw,tag])=>S.ja.eplines[id]=({id,show:"",ep:"",spk:"",heard:h,line:"${LINE}",tag,tnote:"",state:"done",note:null,nw,b:0,d:0,lp:0,at:1,u:1}));`);
   check(W.eval("epPick('ja',5).map(x=>x.id).join()") === "b,c,a,f,e", "lines are picked like the runner's rule (1 or 2 new words first, at most 1 child line)");
+  W.eval(`S.ja.eplines={c:S.ja.eplines.c,dd:S.ja.eplines.dd,g:S.ja.eplines.g};openEpList()`);
+  check(W.eval("epReady('ja').length") === 3 && W.eval("epPick('ja',5).length") === 2 && d.getElementById("nextbtn").textContent.includes("Start 2 lines"), "the Start button counts the lines the session has (3 ready, 2 child lines, so 2 lines)");
+  W.eval(`S.ja.eplines={};
+    [["a","とても長い一行です",["x"],"polite"],["b","短い",["x","y"],"casual"]].forEach(([id,h,nw,tag])=>S.ja.eplines[id]=({id,show:"",ep:"",spk:"",heard:h,line:"${LINE}",tag,tnote:"",state:"done",note:null,nw,b:0,d:0,lp:0,at:1,u:1}));`);
   W.eval(`S.ja.eplines.a.d=Date.now()+86400000`);
   check(!W.eval("epReady('ja').some(x=>x.id==='a')"), "a line that is not due yet is not ready");
   // Session
@@ -66,6 +70,10 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
   const e2 = JSON.parse(W.eval(`JSON.stringify(S.ja.eplines["${second}"])`));
   check(e2.b === 1 && e2.d > Date.now() + 86000000 && e2.d < Date.now() + 86500000, "Show it again tomorrow brings the line back in one day, not in the same session");
   check(M().includes("Session finished") && M().includes("1 understood"), "the session ends with a summary");
+  check(M().includes("1 line comes back tomorrow.") && M().includes("The others come back later"), "the summary names the line for tomorrow and the others");
+  W.eval(`S.ja.eplines={l3:${JSON.stringify(seed("l3"))}};save();epStart()`);
+  click("Continue"); click("Continue"); click("Show it again tomorrow");
+  check(M().includes("1 line comes back tomorrow.") && !M().includes("The others"), "when every line comes back tomorrow, the summary does not mention other lines");
   W.eval("window.__st=0;window.__v={rec:{recording:true,mr:{stop(){window.__st=1;}},url:null}};epStopRec(window.__v)");
   check(W.eval("window.__st")===1 && W.eval("window.__v.rec")===null, "leaving the Say step stops a running recording");
   W.eval("window.__w={phase:'say',rec:null};view=window.__w;window.__tok=(epStopRec(window.__w),window.__w.recTok)");
@@ -101,7 +109,30 @@ const seed = (id, o) => Object.assign({ id, show: "Spy x Family", ep: "S1 E1", s
   B.W.eval(`epDelete("${id}")`); await wait(2300);
   check(!T.user_lines.some(r => r.id === id) && !B.W.eval(`"${id}" in S.ja.eplines`), "deleting a line removes it from the database and the phone");
 
-  // 3. The table is not set up yet: words still sync, lines stay on the phone with a plain message.
+  B.W.eval(`epDb.msg="Could not sync lines: test. They are kept on this phone.";openEpList();epDelete("gone")`);
+  B.W.eval(`S.ja.eplines.n1=${JSON.stringify(seed("n1"))};S.ja.eplines.n1.op="new";save()`); await B.W.eval("epPush()");
+  check(B.W.eval("epDb.msg") === "" && !B.M().includes("Could not sync lines"), "a push that works removes an old Could not sync lines message");
+
+  // 3. Speech recognition on the Say step belongs to its line.
+  const recs = [];
+  const sr = makeDom({ db: null, failures, setup(w) { w.SpeechRecognition = function () { this.aborted = false; this.start = () => {}; this.abort = () => { this.aborted = true; }; recs.push(this); }; } }); await ready(sr);
+  const R = tools(sr, failures); R.lang("ja"); if (R.M().includes("Skip and start")) R.click("Skip and start");
+  R.W.eval(`S.ja.eplines={s1:${JSON.stringify(seed("s1", { heard: "いち。" }))},s2:${JSON.stringify(seed("s2", { heard: "に。" }))}};save();epStart()`);
+  R.click("Continue"); R.click("Check: show what the phone heard");
+  const r1 = recs[recs.length - 1];
+  R.click("Continue");
+  check(r1.aborted && R.W.eval("view.sr") === null, "leaving the Say step stops speech recognition");
+  R.click("I understood it"); R.click("Continue");
+  r1.onresult({ results: [[{ transcript: "いち" }]] }); r1.onend();
+  check(R.W.eval("view.heardTry") === "" && !R.M().includes("The phone heard") && !R.M().includes("No speech was heard"), "a late result from the first line does not appear on the next line");
+  R.click("Check: show what the phone heard");
+  const r2 = recs[recs.length - 1];
+  r2.onresult({ results: [[{ transcript: "に" }]] });
+  check(R.W.eval("view.heardTry") === "に" && R.M().includes("The phone heard"), "a result on the line's own Say step is shown");
+  R.click("Check: show what the phone heard"); const r3 = recs[recs.length - 1]; R.click("Back");
+  check(r3.aborted, "going back from the Say step to Hear it stops speech recognition");
+
+  // 4. The table is not set up yet: words still sync, lines stay on the phone with a plain message.
   const store2 = {}; mockDB(store2, null); store2.tables.content = buildRows(loadContent(), "v-test"); delete store2.tables.user_lines;
   const c = makeDom({ db: mockDB(store2, { id: "user-old", email: "old@example.com" }), failures }); await ready(c); await wait(100);
   const Cc = tools(c, failures); Cc.lang("ja"); Cc.click("Skip and start");
