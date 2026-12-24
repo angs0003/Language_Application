@@ -1,6 +1,6 @@
 # The working loop: how a change goes from request to live app
 
-The owner says what they want. Agents plan, build, test, review, merge and check. The owner does not review pull requests.
+The owner says what they want. Agents plan, build, test, review and check. The owner does not review pull requests; the owner says when to merge.
 "Orchestrator" means the main Claude Code session that the owner writes to. It starts the agents and runs the merge.
 
 ## Steps
@@ -15,7 +15,7 @@ The owner says what they want. Agents plan, build, test, review, merge and check
 | 6. Draft pull request and first test runs | `pr-watcher` | GitHub runs `test` twice on the commit |
 | 7. Independent review | Mark the pull request ready (GitHub's automatic review then runs once). Then `code-reviewer`, which did not write the code | A verdict for one commit, recorded with `node tools/gh.js review` |
 | 8. Fixes | The builder | A new commit. Go back to step 5. A new commit needs new test runs and a new review |
-| 9. Merge | `node tools/gh.js merge <number> --yes` | Refused unless every condition below holds |
+| 9. Merge | The owner replies "merge"; the orchestrator runs `node tools/gh.js merge <number> --yes`. No subagent merges | Refused unless every condition below holds |
 | 10. Live check | The same command (`tools/check-live.js`) | The published files equal the merged commit |
 | 11. Lesson | Orchestrator, then `docs-keeper` | One line in `docs/lessons.md` if something went wrong or was repeated |
 

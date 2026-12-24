@@ -7,7 +7,7 @@ release and a forgotten step left phones on old files.
 
 ## Decision
 1. Agents work on a branch and open a pull request. `main` accepts changes only through a pull request with a green `test` check.
-2. The owner merges (replaced by decision 0009: agents merge). `.github/workflows/deploy.yml` then tests, uploads content if `content/content.js` changed,
+2. The owner merges (decisions 0008 and 0009: the main session merges when the owner says so). `.github/workflows/deploy.yml` then tests, uploads content if `content/content.js` changed,
    sets `CACHE` in `sw.js` to `ls-<commit ID>`, and publishes only the served files to GitHub Pages (source: GitHub Actions).
 3. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are GitHub secrets, used only in the upload step.
 

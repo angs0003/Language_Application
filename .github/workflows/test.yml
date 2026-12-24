@@ -1,10 +1,8 @@
 name: Tests
-# Runs on every pull request. Branch protection on main requires this check ("test") to pass before merging.
-# Pushes to main are tested again by deploy.yml before anything is published.
+# Runs once for each commit of a pull request. Branch protection on main requires this check ("test") to pass before merging.
+# A branch without a pull request is not tested here. Pushes to main are tested by deploy.yml before anything is published.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
 permissions:
   contents: read
 jobs:
