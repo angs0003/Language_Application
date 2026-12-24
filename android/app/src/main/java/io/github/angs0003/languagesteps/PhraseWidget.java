@@ -7,15 +7,25 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** The home screen widget: one phrase, with Back, Listen and Meaning or Next. Nothing moves on its own. */
+import java.util.Map;
+
+/**
+ * The home screen widget: one phrase, with Back, Listen and Meaning or Next. Nothing moves on its own.
+ * It can be resized. From LARGE_DP wide and high it uses larger text and buttons.
+ */
 public class PhraseWidget extends AppWidgetProvider {
     static final String NEXT = "io.github.angs0003.languagesteps.NEXT";
     static final String BACK = "io.github.angs0003.languagesteps.BACK";
     static final String REVEAL = "io.github.angs0003.languagesteps.REVEAL";
     static final String SWITCH = "io.github.angs0003.languagesteps.SWITCH";
+
+    static final int LARGE_DP = 360;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -35,17 +45,41 @@ public class PhraseWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        manager.updateAppWidget(ids, views(context, DeckStore.load(context)));
+        Deck deck = DeckStore.load(context);
+        for (int id : ids) manager.updateAppWidget(id, forSize(context, deck, manager.getAppWidgetOptions(id)));
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        manager.updateAppWidget(id, forSize(context, DeckStore.load(context), options));
     }
 
     static void updateAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, PhraseWidget.class));
-        if (ids.length > 0) manager.updateAppWidget(ids, views(context, DeckStore.load(context)));
+        for (int id : ids) manager.updateAppWidget(id, forSize(context, DeckStore.load(context), manager.getAppWidgetOptions(id)));
     }
 
-    static RemoteViews views(Context context, Deck deck) {
-        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget);
+    static int layoutFor(int widthDp, int heightDp) {
+        return widthDp >= LARGE_DP && heightDp >= LARGE_DP ? R.layout.widget_large : R.layout.widget;
+    }
+
+    /** Android 12 and later chooses by the real size. Earlier versions report one size for portrait and one for landscape. */
+    private static RemoteViews forSize(Context context, Deck deck, Bundle options) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return new RemoteViews(Map.of(
+                    new SizeF(250, 250), views(context, deck, R.layout.widget),
+                    new SizeF(LARGE_DP, LARGE_DP), views(context, deck, R.layout.widget_large)));
+        }
+        int portrait = layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT));
+        int landscape = layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT));
+        return new RemoteViews(views(context, deck, landscape), views(context, deck, portrait));
+    }
+
+    static RemoteViews views(Context context, Deck deck, int layout) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), layout);
         Phrase p = deck.current();
         boolean zh = "zh".equals(deck.lang());
         String language = context.getString(zh ? R.string.chinese : R.string.japanese);

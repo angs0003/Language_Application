@@ -59,7 +59,7 @@ public class WidgetTest {
     /** Draws the widget at a size in dp. Must run on the main thread. */
     private View draw(Deck deck, int widthDp, int heightDp) {
         FrameLayout parent = new FrameLayout(activity);
-        View v = PhraseWidget.views(context, deck).apply(activity, parent);
+        View v = PhraseWidget.views(context, deck, PhraseWidget.layoutFor(widthDp, heightDp)).apply(activity, parent);
         parent.addView(v, new FrameLayout.LayoutParams(px(widthDp), px(heightDp)));
         // Two passes: the automatic text size settles after the first one.
         for (int i = 0; i < 2; i++) {
@@ -143,14 +143,33 @@ public class WidgetTest {
     }
 
     @Test
+    public void largeWidgetsUseTheLargeLayout() {
+        assertEquals(R.layout.widget, PhraseWidget.layoutFor(250, 250));
+        assertEquals(R.layout.widget, PhraseWidget.layoutFor(700, 300));
+        assertEquals(R.layout.widget_large, PhraseWidget.layoutFor(360, 360));
+        assertEquals(R.layout.widget_large, PhraseWidget.layoutFor(700, 450));
+    }
+
+    @Test
     public void noPhraseIsCutOffAtTheSmallestSize() {
+        assertNothingIsCut(250, 250);
+    }
+
+    /** The smallest size that gets the large text, and a size on a tablet. */
+    @Test
+    public void noPhraseIsCutOffInTheLargeLayout() {
+        assertNothingIsCut(PhraseWidget.LARGE_DP, PhraseWidget.LARGE_DP);
+        assertNothingIsCut(700, 450);
+    }
+
+    private void assertNothingIsCut(int widthDp, int heightDp) {
         List<String> cut = new ArrayList<>();
         instrumentation.runOnMainSync(() -> {
             Deck deck = DeckStore.load(context);
             for (int language = 0; language < 2; language++) {
                 for (int i = 0; i < deck.size(); i++) {
                     deck.reveal();
-                    View v = draw(deck, 250, 250);
+                    View v = draw(deck, widthDp, heightDp);
                     for (int id : new int[]{R.id.phrase, R.id.reading, R.id.meaning, R.id.back, R.id.listen, R.id.main_action, R.id.switch_language}) {
                         TextView t = v.findViewById(id);
                         if (isCut(t)) cut.add(deck.lang() + " " + (i + 1) + ": " + context.getResources().getResourceEntryName(id) + " “" + t.getText() + "”");
@@ -160,7 +179,7 @@ public class WidgetTest {
                 deck.switchLanguage();
             }
         });
-        assertTrue(cut.size() + " texts are cut off: " + cut, cut.isEmpty());
+        assertTrue(widthDp + "x" + heightDp + ": " + cut.size() + " texts are cut off: " + cut, cut.isEmpty());
     }
 
     private static boolean isCut(TextView t) {
@@ -185,6 +204,7 @@ public class WidgetTest {
             DeckStore.save(context, deck);
             picture(mode + "-" + lang + "-2-meaning", 320, 280);
             picture(mode + "-" + lang + "-3-smallest", 250, 250);
+            picture(mode + "-" + lang + "-4-tablet", 700, 450);
         }
         instrumentation.runOnMainSync(() -> assertNotNull(activity.findViewById(R.id.add_widget)));
     }

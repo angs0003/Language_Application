@@ -5,6 +5,7 @@ A small separate Android app in `android/`. Its widget shows one travel phrase o
 ## Behaviour
 
 - The widget shows the situation, the phrase, its reading, and the buttons Back, Listen and Meaning. After Meaning, that button becomes Next.
+- The widget can be resized. From 360 by 360 dp (a tablet, or a tall widget) it uses larger text and buttons.
 - The button at the top right changes the language. Each language keeps its own place.
 - Phrases: every “You say” phrase of the travel situations (polite form), in situation order. `tools/build-widget-phrases.js` writes them into the app at build time.
 - Listen uses the phone’s own text-to-speech voice, and only a voice that works without internet. If there is none, a message offers the voice settings.
@@ -35,7 +36,7 @@ If it reaches the phone, an APK that is not registered can still be installed wi
 
 - `tests/widget.test.js` (part of `npm test`): the phrases and the rules that need no Android.
 - `android/app/src/test/`: the place in the list and the choice of voice.
-- `android/app/src/androidTest/`: on emulators with Android 10 and Android 15 in GitHub Actions: the buttons, no cut-off text at the smallest size, pictures in light and dark mode.
+- `android/app/src/androidTest/`: on emulators (Android 10 and 15 phone, Android 15 tablet) in GitHub Actions: the buttons, no cut-off text at the smallest, large and tablet sizes, pictures in light and dark mode.
 - Only a real phone can show: the look on its launcher, the sound of its voices, and behaviour after a restart.
 
 ## Version 2 (not built)

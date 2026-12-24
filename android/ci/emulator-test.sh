@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Starts an Android emulator on a GitHub Linux runner, runs the widget tests in light and dark mode and saves the pictures.
-# Usage (from the android folder, after assembleDebug assembleDebugAndroidTest): ci/emulator-test.sh <API level>
+# Usage (from the android folder, after assembleDebug assembleDebugAndroidTest): ci/emulator-test.sh <API level> <device>
 set -euo pipefail
 API="$1"
+DEVICE="$2"
 SDK="$ANDROID_HOME"
 IMAGE="system-images;android-${API};google_apis;x86_64"
 PKG=io.github.angs0003.languagesteps
@@ -13,7 +14,7 @@ yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
 # avdmanager and the emulator must use the same folder for virtual devices.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-echo no | "$TOOLS/avdmanager" create avd --force --name test --package "$IMAGE" --device "pixel_6"
+echo no | "$TOOLS/avdmanager" create avd --force --name test --package "$IMAGE" --device "$DEVICE"
 "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 ADB="$SDK/platform-tools/adb"
 trap 'echo "--- last lines of the emulator log"; tail -40 emulator.log' ERR

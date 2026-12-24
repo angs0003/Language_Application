@@ -12,4 +12,7 @@
         <item name="android:maxLines">1</item>
         <item name="android:gravity">center</item>
     </style>
+    <style name="WidgetButton.Large">
+        <item name="android:textSize">19sp</item>
+    </style>
 </resources>
