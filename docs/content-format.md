@@ -71,4 +71,4 @@ readings from KANJI_JA sources), `validate-content.js` (everything, also run by 
 4b. Add the word breaks of every new word's example sentence (`node tools/add-word-breaks.js --todo ja FROM TO` lists them; `--check` then add). `npm test` fails without them.
 5. Run `npm test`. Fix every error.
 6. Run `/release`: it commits to a branch and opens a pull request. Do not run `npm run upload` and do not change `CACHE`.
-7. After the owner merges, the Deploy workflow uploads the content and publishes. The app downloads the new content at its next start.
+7. After the merge (docs/loop.md), the Deploy workflow uploads the content and publishes. The app downloads the new content at its next start.
