@@ -2,6 +2,7 @@
    The size of the Playwright project is replaced by these sizes, so the tests run once, in the first project.
    Checks: nothing cut off, no sideways scrolling, main buttons in the bottom 60% of the screen, touch targets, offline reload, speed. */
 const { test, expect } = require("@playwright/test");
+const http = require("http"), fs = require("fs"), path = require("path");
 
 const SIZES = { "phone 393 x 659": { width: 393, height: 659 }, "tablet upright 800 x 1280": { width: 800, height: 1280 }, "tablet sideways 1280 x 800": { width: 1280, height: 800 }, "sideways phone 852 x 393": { width: 852, height: 393 } };
 const SLOW = process.env.CI ? 3 : 1.5; // shared test machines are slower than the phone limits: 1.5 s for the first screen, 100 ms for a tap
@@ -133,23 +134,36 @@ test("today list: the tabs are shown when js/today.js does not load", async ({ p
   await expect(page.locator("#main")).toContainText("Today’s list could not be loaded. The tabs are shown instead.");
 });
 
-test("today list: offline reload", async ({ page, context }) => {
+/* Offline is made by stopping a server of its own, not with context.setOffline: WebKit does not let the service worker answer while setOffline is on. */
+test("today list: offline reload", async ({ page }) => {
   await page.setViewportSize(SIZES["phone 393 x 659"]);
-  const errors = await open(page, "ja");
-  // The app registers the service worker only on https; the test registers it. The saved config.js is replaced, so that no database is used.
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
-    for (const k of await caches.keys()) await (await caches.open(k)).put("./config.js", new Response("window.LS_CONFIG={};", { headers: { "Content-Type": "text/javascript" } }));
+  const ROOT = path.join(__dirname, "..", ".."), TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png" };
+  const server = http.createServer((req, res) => {
+    const name = new URL(req.url, "http://x").pathname, f = path.join(ROOT, name === "/" ? "index.html" : name);
+    if (name === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript" }); return res.end("window.LS_CONFIG={};"); } // no database
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
   });
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await page.reload(); await page.locator(".tdnow").waitFor(); // the content parts are saved now
-  await page.locator(".tdnow .btn.pri").click();
-  await page.waitForTimeout(500);
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.locator(".tdnow")).toBeVisible();
-  await expect(page.locator(".tdcount")).toHaveText("2 of 10");
-  expect(errors, "script errors").toEqual([]);
+  await new Promise(done => server.listen(0, "localhost", done));
+  const stop = () => new Promise(done => { server.close(done); server.closeAllConnections(); });
+  try {
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.locator(".tdnow").waitFor();
+    // The app registers the service worker only on https; the test registers it.
+    await page.evaluate(async () => { await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; });
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.reload(); await page.locator(".tdnow").waitFor(); // the content parts are saved now
+    await page.locator(".tdnow .btn.pri").click();
+    await page.waitForTimeout(500);
+    await stop();
+    await page.reload();
+    await expect(page.locator(".tdnow")).toBeVisible();
+    await expect(page.locator(".tdcount")).toHaveText("2 of 10");
+    expect(errors, "script errors").toEqual([]);
+  } finally { if (server.listening) await stop(); }
 });
 
 test("today list: time of the first screen and of a tap", async ({ page }) => {
