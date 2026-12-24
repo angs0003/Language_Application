@@ -25,5 +25,5 @@ How several agents change the app at the same time without breaking each other. 
 
 Who does each role, and what the orchestrator (main session) may edit itself, is in docs/claude-code-team.md section 3a and CLAUDE.md section 13.
 
-Should: read the request, call `planner`, show the plan, assign leases, start agents in parallel in one message, read their short reports, run `screen-verifier` for every interface change, open each pull request through `pr-watcher`, run the merge queue, write the owner summary, remove worktrees and branches it created.
+Should: read the request, call `planner`, show the plan, assign leases, start agents in parallel in one message, read their short reports, run `screen-verifier` for every interface change and the reviews of `/ship` step 2, open each pull request through `pr-watcher`, run the merge queue, write the owner summary, remove worktrees and branches it created.
 Should not: read the content parts or other large files itself (delegate to Grep or an agent), write a large feature itself after the plan is approved (delegate to an editing agent), or run the full suite in the foreground when `test-runner` can run it in the background.

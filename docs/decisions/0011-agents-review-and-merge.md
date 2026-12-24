@@ -1,9 +1,10 @@
-# 0010: Agents review and merge; the owner does not review pull requests
+# 0011: Agents review and merge; the owner does not review pull requests
 
 ## Context
 The owner asked on 2026-12-24 that a team of agents does the planning, testing, review and merge, when the tests pass twice.
 Decision 0009 (pull request 103, the same day) said that the main session merges only after the owner's own message. On 2026-12-24 the
-owner chose that again on a card and then corrected the choice in writing ("Oh sorry, it can merge"). This replaces decision 0009, point 2.
+owner chose that again on a card and then corrected the choice in writing ("Oh sorry, it can merge"). This replaces decision 0009, point 2, and in decision 0010 (pull request 107, merged while this change
+was tested) the parts of points 1 and 5 and of the consequence that say each merge needs the owner. The rest of decision 0010 stays.
 Two protected files still have the old wording, because changing them needs the owner to name them: the comment in `.github/workflows/claude.yml`
 and the upload message in `.claude/hooks/guard-release.js`.
 

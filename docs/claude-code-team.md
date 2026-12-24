@@ -20,7 +20,7 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
 | `/release` | Security check, tests, commit to a branch, open a pull request, then the loop in `docs/loop.md` |
-| `/ship` | Tests, pull request, 2 test runs, independent review, merge, Deploy, live check, cleanup (`docs/loop.md`) |
+| `/ship` | Runs by itself after a build: tests, code and security review, fixes, docs, pull request, 2 test runs, recorded review, merge, Deploy, live check (`docs/loop.md`) |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -71,14 +71,14 @@ Example: "Use the ui-engineer subagent to add a Hanzi section to the Practise ta
 | Tests, QA, lint | test-runner |
 | Screenshots | screen-verifier |
 | Accessibility | a11y-checker (in /ship for screen changes) |
-| Security | security-reviewer (in /release, and in /ship for config.js, supabase.sql, js/sync.js, js/loader.js, sw.js, hooks) |
+| Security | security-reviewer (in /release, and in /ship for every change outside content/ and docs/) |
 | Dependencies | dep-scanner reports; ui-engineer edits package.json after the report and the owner's approval |
 | Research | researcher |
 | Team setup | coach |
 | Open pull request, watch checks | pr-watcher (draft, or ready when the owner asks) |
 | User story, screen design | ux-designer |
-| Independent review | code-reviewer |
-| Merge | main session through /ship step 8, when docs/loop.md allows it; no subagent merges |
+| Independent review | code-reviewer (in /ship for every change) |
+| Merge | main session through /ship step 6, when docs/loop.md allows it; no subagent merges |
 | Docs | docs-keeper (shared docs), the implementer (its own docs/features file) |
 
 ## 4. Hooks (run automatically)
@@ -124,9 +124,9 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 ## 8. How a change goes live
 
-1. Claude Code works on a branch and opens a pull request (`/release`).
+1. You approve the plan. Claude Code builds it on a branch, the team reviews it, Claude Code fixes the findings and opens a draft pull request (`/ship`). You do nothing in this part.
 2. GitHub runs the `test` check on the pull request.
-3. An agent that did not write the code reviews it. You do not review or merge. When the conditions in `docs/loop.md` hold, the main session merges (`/ship` step 8); no subagent merges.
+3. An agent that did not write the code reviews it. You do not review or merge. When the conditions in `docs/loop.md` hold, the main session merges (`/ship` step 6); no subagent merges.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,

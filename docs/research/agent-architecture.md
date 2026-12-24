@@ -1,6 +1,6 @@
 # Agent architecture review (November 2026)
 
-> Replaced in part by decision 0010 (2026-12-24): the main session merges without a message from the owner. The text below is kept as written at the time.
+> Replaced in part by decision 0011 (2026-12-24): the main session merges without a message from the owner. The text below is kept as written at the time.
 
 Scope: the Claude Code team setup in `.claude/`, `CLAUDE.md`, `docs/`, `.github/workflows/` and `tools/gh.js`, checked against
 how the work actually flowed (git log of the last 60 commits and the 7 local session transcripts). No file other than this report was changed.

@@ -27,7 +27,7 @@ learner who needs audio. The app must be **autism- and ADHD-friendly** (see sect
 
 ## Where to read what
 
-Read this file first. Then read only what the task needs (each file is short):
+Read this file first. Then read only what the task needs:
 
 | Task | Read |
 |---|---|
@@ -83,9 +83,11 @@ The steps for a part of 150 words (themes, grammar points, chapters, kanji, word
 4. Changes are committed to a branch (never to `main`) and a pull request to `main` is open. Never push to `main`.
    Do not change `CACHE` in `sw.js` and do not run `npm run upload`: the Deploy workflow does both after the merge.
 5. **Agents review and merge; the owner does not** (docs/loop.md): `test` passes twice on the final commit and `code-reviewer` approves that commit, then the main
-   session runs `node tools/gh.js merge <n> --yes` (`/ship` step 8); no subagent merges. At most 3 review rounds. **Still the owner:** database, account, deleting data, costs, safety files.
+   session runs `node tools/gh.js merge <n> --yes` (`/ship` step 6); no subagent merges. At most 3 review rounds. **Still the owner:** database, account, deleting data, costs, safety files.
    Tell the owner the changes in numbered points, with the link.
 6. For a UI change: run the `screen-verifier` subagent (screenshots in both languages at both phone sizes), and test every screen where the feature appears. A new screen is added to the area file `tests/phone/screens/<area>.js`. Before each push, run the phone tests of the touched area: `npm run test:phone:area -- <area>`. Run the full `npm run test:phone` once, before the pull request is opened.
+7. Points 1 to 6 run without a question: after an approved plan (or a small fix) is built, the main session follows `.claude/commands/ship.md`.
+   In GitHub Actions: section 12.
 
 ## 9. Team setup in .claude/
 
@@ -108,7 +110,7 @@ tests, with evidence), `/maintain` and `/content-gaps` monthly (automatic, see s
 `docs/ux-notes.md`, `docs/decisions/`. Delivery (decision 0004): agents work on a branch and open a pull request;
 GitHub Actions runs `test` on the pull request; `main` accepts changes only through a pull request with a green `test` check;
 after the merge, `deploy.yml` tests again, uploads content, sets `CACHE` and publishes to GitHub Pages.
-Guide for the owner: `docs/claude-code-team.md`. Keep these files consistent with docs/design-rules.md, docs/content-format.md and sections 8 and 12 when rules change.
+Guide for the owner: `docs/claude-code-team.md`. Keep these consistent.
 
 ## 10. Roadmap
 
@@ -119,8 +121,7 @@ See docs/roadmap.md (content batches, feature batches, open content task, ideas 
 1. Audio uses the device's speech voices. Quality depends on the device.
 2. Speech recognition works in Chrome (Android and computers). On iPhone it depends on Safari settings.
 3. Vibration does not work on iPhone browsers.
-4. Content was written without a native-speaker review. In November 2026 agents audited it for naturalness and rewrote the lines that were too formal or
-   written-style; this is not a native review. Some written-style words remain in the word lists on purpose (changing a word list risks duplicate words and
+4. Content was written without a native-speaker review. In November 2026 agents rewrote lines that were too formal or written-style; this is not a native review. Some written-style words remain in the word lists on purpose (changing a word list risks duplicate words and
    lost review progress). If the owner reports an error, fix it in the content part and re-run the checks.
 5. `tools/check-chapters.js` reports "uses only 5 of the theme's 10 words" for Level 1 themes 1 to 8, because those themes have 5 words. Ignore that warning there.
 
@@ -145,4 +146,4 @@ The repository is public: every Actions log, comment and pull request is public.
 
 ## 13. Who does the work (table: docs/claude-code-team.md section 3a)
 
-The main session coordinates. It talks to the owner, calls the planner, assigns file leases, starts subagents, reads their reports, and merges when docs/loop.md allows it (`/ship` step 8). It edits a file itself only for a small fix (section 12, point 2). Everything else goes to the agent named in the table: code to ui-engineer or data-engineer, content to content-writer, test runs and lint to test-runner, pull requests to pr-watcher, screenshots to screen-verifier, docs to docs-keeper. If an agent reports that it is blocked, tell the owner before doing the step yourself.
+The main session coordinates: it talks to the owner, calls the planner, assigns file leases, starts subagents, reads their reports, and merges when docs/loop.md allows it (`/ship` step 6). It edits a file itself only for a small fix (section 12, point 2). Everything else goes to the agent named in the table: code to ui-engineer or data-engineer, content to content-writer, test runs and lint to test-runner, pull requests to pr-watcher, screenshots to screen-verifier, docs to docs-keeper. If an agent reports that it is blocked, tell the owner before doing the step yourself.
