@@ -113,7 +113,7 @@ async function gate(api, n, opts) {
   const failed = s.checks.filter(c => c.status === "completed" && !["success", "skipped", "cancelled", "neutral"].includes(c.conclusion)).length;
   if (s.checks.some(c => c.status !== "completed")) block.push("the checks are not green: a test run is still running");
   if (failed) block.push(`the checks are not green: ${failed} test run(s) failed on this commit. Fix the cause in a new commit`);
-  if (passed < 2) block.push(`the checks are not green: ${passed} of the 2 required test runs passed on commit ${s.sha.slice(0, 7)}${s.checks.length === 1 ? ". Re-run the workflow on GitHub to get the second run" : ""}`);
+  if (passed < 2) block.push(`the checks are not green: ${passed} of the 2 required test runs passed on commit ${s.sha.slice(0, 7)}${s.checks.length === 1 ? ". The merge command starts the second run" : ""}`);
   if (s.mergeable === "dirty") block.push("merge conflict with main. Merge main into the branch and resolve it");
   const cmp = await api.call("GET", `/compare/main...${s.sha}`);
   if (cmp.behind_by !== 0) block.push(`the branch is ${cmp.behind_by} commit(s) behind main. Merge main into the branch so that the tests run on the final commit`);
@@ -140,15 +140,31 @@ async function recordReview(api, n, o) {
 
 const fmt = s => `#${s.number} ${s.title}\n  state: ${s.merged ? "merged" : s.state}${s.draft ? " (draft)" : ""}, branch ${s.branch} -> ${s.base}\n  mergeable: ${s.mergeable}\n  test checks: ${s.checks.length ? s.checks.map(c => c.status + " " + (c.conclusion || "")).join(" | ") : "none yet"}${s.green ? "  (green)" : ""}`;
 
+async function startSecondRun(api, sha) {
+  const run = ((await api.call("GET", `/actions/runs?head_sha=${sha}`)).workflow_runs || []).find(r => r.name === "Tests");
+  if (!run) throw new Error("no Tests run found for this commit");
+  await api.call("POST", `/actions/runs/${run.id}/rerun`);
+}
+
 /* io = { sleep(ms), git(args) -> string, log(text), live(sha) -> problems[] }; injectable for tests */
 async function mergePr(api, n, opts, io) {
-  const o = Object.assign({ yes: false, ownerApproved: false, pollMs: 30000, tries: 40 }, opts), log = io.log || (() => {});
+  const o = Object.assign({ yes: false, ownerApproved: false, pollMs: 30000, tries: 60 }, opts), log = io.log || (() => {});
   if (!o.yes) throw new Error("merge needs --yes. It merges pull request #" + n + " when every condition of docs/loop.md holds.");
   let s = await statusPr(api, n);
   if (s.merged || s.state !== "open") throw new Error(`#${n} is not open (${s.merged ? "already merged" : s.state}).`);
   if (s.base !== "main") throw new Error(`#${n} targets ${s.base}, not main.`);
-  // both runs start together: when a run has finished and after 3 polls there is still only 1, waiting longer does not help
-  for (let i = 0; (s.checks.length < 2 || s.checks.some(c => c.status !== "completed")) && i < o.tries && !(i >= 3 && s.checks.length === 1 && s.checks[0].status === "completed"); i++) { log("waiting for the checks..."); await io.sleep(o.pollMs); s = await statusPr(api, n); }
+  // a pull request starts one test run; "passed twice" needs a second, separate run of the same commit, so it is started here
+  let rerun = false;
+  for (let i = 0; i < o.tries; i++) {
+    const done = s.checks.length && s.checks.every(c => c.status === "completed");
+    if (done && (s.checks.length >= 2 || s.checks[0].conclusion !== "success")) break;
+    if (done && !rerun) {
+      rerun = true;
+      try { await startSecondRun(api, s.sha); log("started the second test run"); }
+      catch (e) { log("could not start the second test run: " + firstLine(e)); break; }
+    }
+    log("waiting for the checks..."); await io.sleep(o.pollMs); s = await statusPr(api, n);
+  }
   for (let i = 0; s.mergeable === "unknown" && i < 6; i++) { await io.sleep(Math.min(o.pollMs, 5000)); s = await statusPr(api, n); }
   const g = await gate(api, n, o);
   if (g.block.length) throw new Error(`#${n}: not merging.\n- ${g.block.join("\n- ")}`);

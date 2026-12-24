@@ -1,6 +1,6 @@
 # The working loop: how a change goes from request to live app
 
-The owner says what they want. Agents plan, build, test, review and check. The owner does not review pull requests; the owner says when to merge.
+The owner says what they want. Agents plan, build, test, review, merge and check. The owner does not review pull requests.
 "Orchestrator" means the main Claude Code session that the owner writes to. It starts the agents and runs the merge.
 
 ## Steps
@@ -10,12 +10,12 @@ The owner says what they want. Agents plan, build, test, review and check. The o
 | 1. Research (only for a larger learning feature or a new technology) | `researcher` | A report in `docs/research/` |
 | 2. User story and screen design (only when a learner sees a difference) | `ux-designer` | Story, persona, acceptance criteria, screen description |
 | 3. Plan (anything that is not a small fix) | `planner` | Written plan with files and tests. For a new feature or a change to how a learner uses the app, the owner approves it first |
-| 4. Build on a branch, with tests | `ui-engineer`, `data-engineer`, `content-writer` or the orchestrator | Every acceptance criterion has a test that fails without the change. A defect fix has a test that shows the defect |
+| 4. Build on a branch, with tests | `ui-engineer`, `data-engineer`, `content-writer`; the orchestrator only for a small fix (CLAUDE.md section 13) | Every acceptance criterion has a test that fails without the change. A defect fix has a test that shows the defect |
 | 5. Local checks | `test-runner`; `screen-verifier` and `a11y-checker` for a screen; `content-checker` and `content-reviewer` for content; `security-reviewer` for sign-in, sync, database, `config.js`, `sw.js`, hooks or workflows | All pass |
-| 6. Draft pull request and first test runs | `pr-watcher` | GitHub runs `test` twice on the commit |
+| 6. Draft pull request and first test run | `pr-watcher` | GitHub runs `test` once on the commit |
 | 7. Independent review | Mark the pull request ready (GitHub's automatic review then runs once). Then `code-reviewer`, which did not write the code | A verdict for one commit, recorded with `node tools/gh.js review` |
 | 8. Fixes | The builder | A new commit. Go back to step 5. A new commit needs new test runs and a new review |
-| 9. Merge | The owner replies "merge"; the orchestrator runs `node tools/gh.js merge <number> --yes`. No subagent merges | Refused unless every condition below holds |
+| 9. Merge | The orchestrator runs `node tools/gh.js merge <number> --yes`. No subagent merges | Refused unless every condition below holds |
 | 10. Live check | The same command (`tools/check-live.js`) | The published files equal the merged commit |
 | 11. Lesson | Orchestrator, then `docs-keeper` | One line in `docs/lessons.md` if something went wrong or was repeated |
 
@@ -28,14 +28,14 @@ what was tried, and give 2 or 3 options. A test that fails 3 times for the same 
 
 All of these, for the final commit of the branch (the commit that is merged):
 
-1. At least 2 separate runs of the GitHub check `test` succeeded. A push and a pull request each start one run. Each run does
-   `npm test`, `npm run lint`, and the phone tests in Chromium and in WebKit.
+1. At least 2 separate runs of the GitHub check `test` succeeded. A pull request starts one run; `node tools/gh.js merge` starts the
+   second one (a re-run of the same commit). Each run does `npm test`, `npm run lint`, and the phone tests in Chromium and in WebKit.
 2. No `test` run of that commit failed. After a failure, fix the cause in a new commit. Re-running the failed run does not remove it.
    If the cause was outside the repository (for example a download error), a new commit is still needed: merge `main` or add the lesson.
 3. The branch is not behind `main`. If it is: `git merge origin/main`, push, and repeat steps 5 to 7.
 4. No test was skipped, removed or weakened to make it pass.
 
-If only 1 run exists, re-run that workflow on GitHub so that there are 2. Never push an empty commit.
+If the merge command cannot start the second run, re-run the `Tests` workflow on GitHub. Never push an empty commit.
 
 ## Merge conditions (checked by `node tools/gh.js gate <number>` and by `merge`)
 

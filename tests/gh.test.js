@@ -127,8 +127,15 @@ const rejects = async (p, re) => { try { await p; return false; } catch (e) { re
   check(order2.indexOf("live") < order2.indexOf("checkout"), "the live check runs before the cleanup");
 
   for (const f of ["tools/check-live.js", ".claude/hooks/validate-content.js", ".github/CODEOWNERS"]) check(gh.ownerReasons([file(f, "+x")]).length === 1, "gate: needs the owner: " + f);
-  const one = fakeApi({ checks: [ok] }), io6 = mkIo(); let polls = 0; io6.sleep = async () => { polls++; };
-  check(await rejects(gh.mergePr(one, 5, { yes: true, pollMs: 1 }, io6), /Re-run the workflow/) && polls <= 4, "with only 1 run the merge stops early and says to re-run");
+  const run1 = { checks: [ok] }, one = fakeApi(run1), io6 = mkIo(), posted = [];
+  const plain = one.call;
+  one.call = async (m, p, body) => {
+    if (m === "GET" && /actions\/runs/.test(p)) return { workflow_runs: [{ id: 7, name: "Tests" }, { name: "Deploy", status: "completed", conclusion: "success" }] };
+    if (m === "POST" && /rerun$/.test(p)) { posted.push(p); run1.checks = [ok, ok]; return {}; }
+    return plain(m, p, body);
+  };
+  check((await gh.mergePr(one, 5, Object.assign({ yes: true }, fast), io6)).sha === "deadbeef00" && posted.join() === "/actions/runs/7/rerun", "with only 1 run the merge starts the second run once, then merges");
+  check(await rejects(gh.mergePr(fakeApi({ checks: [ok] }), 5, Object.assign({ yes: true }, fast), mkIo()), /1 of the 2 required/), "when the second run cannot be started, nothing is merged");
 
   // recording a review
   const sc3 = {};

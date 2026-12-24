@@ -20,7 +20,7 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
 | `/release` | Security check, tests, commit to a branch, open a pull request, then the loop in `docs/loop.md` |
-| `/ship` | Tests, pull request, 2 test runs, independent review, merge after you say so, Deploy, live check, cleanup (`docs/loop.md`) |
+| `/ship` | Tests, pull request, 2 test runs, independent review, merge, Deploy, live check, cleanup (`docs/loop.md`) |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -53,7 +53,7 @@ Improvement commands:
 | `test-runner` | Runs tests and lint, explains failures (lint warnings only as a count) | nothing |
 | `pr-watcher` | Pushes the branch, opens a pull request with `tools/gh.js` (draft, or ready when you ask for ready), reports the checks (haiku); never merges | `tmp/pr-body.md` only |
 | `coach` | Improves the team setup from evidence (retrospectives) | `CLAUDE.md`, `.claude/`, `docs/decisions/`, new test checks |
-| `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` | nothing (read-only) |
+| `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` and `/ship` | nothing (read-only) |
 | `video-curator` | Finds and checks YouTube videos against fixed rules and writes the entry text; the content-writer adds approved ones | nothing (read-only) |
 | `data-engineer` | Tables, security rules, progress sync, sync tests | `supabase.sql`, `js/sync.js`, `js/content-rows.js`, `tests/sync.test.js`, `normalize()` |
 
@@ -78,7 +78,7 @@ Example: "Use the ui-engineer subagent to add a Hanzi section to the Practise ta
 | Open pull request, watch checks | pr-watcher (draft, or ready when the owner asks) |
 | User story, screen design | ux-designer |
 | Independent review | code-reviewer |
-| Merge | main session through /ship step 8, only after the owner's own message; no agent merges |
+| Merge | main session through /ship step 8, when docs/loop.md allows it; no subagent merges |
 | Docs | docs-keeper (shared docs), the implementer (its own docs/features file) |
 
 ## 4. Hooks (run automatically)
@@ -118,7 +118,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 1. One task per conversation.
 2. Approve the plan before the build.
 3. Read the final report; it must list tests run, the review result, the live check and the pull request link.
-4. The main session merges when the conditions in `docs/loop.md` hold and you say "merge". To undo a release, open the merged pull request
+4. The main session merges when the conditions in `docs/loop.md` hold. To undo a release, open the merged pull request
    on GitHub and tap **Revert**, then merge the revert pull request.
 5. Keep `.env` on your computer only. The copy of the service key for the Deploy workflow lives in GitHub secrets.
 
@@ -126,7 +126,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 1. Claude Code works on a branch and opens a pull request (`/release`).
 2. GitHub runs the `test` check on the pull request.
-3. An agent that did not write the code reviews it. You do not review. When the conditions in `docs/loop.md` hold, you reply "merge" and the main session merges (`/ship` step 8); no agent merges.
+3. An agent that did not write the code reviews it. You do not review or merge. When the conditions in `docs/loop.md` hold, the main session merges (`/ship` step 8); no subagent merges.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,
@@ -156,7 +156,7 @@ Everything in this repository is public, including Claude's comments and the Act
 | Comment `@claude <change>` on a pull request | Claude changes that pull request |
 | Open a pull request (or Claude opens one) | **Review** posts one comment: security, design rules, content checks, "Ready to merge" or not |
 | Nothing (1st of every month) | **Monthly** opens 2 issues: maintenance report and content gaps report. Comment `@claude do items 1 and 3` to act |
-| A pull request is merged (by the main session after your "merge", `docs/loop.md`) | **Deploy** publishes it. A `@claude` run on GitHub opens the pull request and does not merge it |
+| A pull request is merged (by the main session, `docs/loop.md`) | **Deploy** publishes it. A `@claude` run on GitHub opens the pull request and does not merge it |
 
 If Claude replies with a link named "Create PR" instead of opening the pull request, tap the link, then tap **Create pull request**.
 
