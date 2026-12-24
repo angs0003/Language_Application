@@ -1,6 +1,6 @@
 # Android home screen widget
 
-A small separate Android app in `android/`. Its widget shows one travel phrase on the home screen. It is not part of the web app and does not change it.
+A small separate Android app in `android/`. Its widget shows the lines of one travel situation on the home screen. It is not part of the web app and does not change it.
 
 ## Behaviour (version 1.1)
 
