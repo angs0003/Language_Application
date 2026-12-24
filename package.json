@@ -24,6 +24,8 @@
     "prettier": "3.4.2"
   },
   "overrides": {
-    "parse5": "8.1.1"
+    "jsdom": {
+      "parse5": "8.1.1"
+    }
   }
 }

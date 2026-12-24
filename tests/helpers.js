@@ -38,7 +38,8 @@ function mockDB(store, user) {
     auth: { getSession: async () => ({ data: { session: user ? { user } : null } }), signInWithOtp: async () => ({ error: null }), signOut: async () => ({ error: null }) }
   };
 }
-function makeDom({ db, failures }) {
+/* setup(window), optional, runs before the app scripts (for example to add a fake SpeechRecognition). */
+function makeDom({ db, failures, setup }) {
   let html = fs.readFileSync(path.join(root, "index.html"), "utf8")
     .replace(/<script src="config\.js"><\/script>/, "<script>window.LS_CONFIG=" + JSON.stringify(db ? { supabaseUrl: "https://db.test", supabaseAnonKey: "anon" } : {}) + ";</script>")
     .replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"><\/script>/, "");
@@ -47,6 +48,7 @@ function makeDom({ db, failures }) {
     w.scrollTo = () => {}; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
     w.speechSynthesis = { speak(u) { setTimeout(() => u.onend && u.onend(), 1); }, cancel() {}, getVoices() { return []; } };
     if (db) w.supabase = { createClient: () => db };
+    if (setup) setup(w);
   } });
   return dom;
 }
