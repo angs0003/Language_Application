@@ -118,13 +118,14 @@ const PLAY_ALL = `window.playAll=function(l,f){let n=0;for(;;){const s=tdState(l
   const user = { id: "user-1", email: "user@example.com" };
   const device = async () => { const d = makeDom({ db: mockDB(store, user), failures }); await ready(d); await wait(300); d.window.eval(PLAY_ALL); return d.window; };
   const A = await device();
-  A.eval(`S.settings.home="list";save();tdEnsure("ja");for(let i=0;i<4;i++){const x=tdItems("ja")[i];tdAnswer("ja",i,x.type==="learn"?"seen":true);}`);
+  A.eval(`S.settings.home="list";S.settings.colours="light";save();tdEnsure("ja");for(let i=0;i<4;i++){const x=tdItems("ja")[i];tdAnswer("ja",i,x.type==="learn"?"seen":true);}`);
   await wait(2200);
   const data = store.tables.user_settings[0].data;
   check(data.settings.home === "list" && data.per.ja.today.ans.length === 4 && Object.keys(data.per.ja.phr).length > 0, "settings.home, today and phr are saved in the database");
   const B = await device();
   const same = f => B.eval(`JSON.stringify(${f})`) === A.eval(`JSON.stringify(${f})`);
   check(B.eval("S.settings.home") === "list", "device B receives settings.home");
+  check(B.eval("S.settings.colours") === "light", "device B receives settings.colours");
   check(same("S.ja.phr"), "device B receives the phrase timing");
   B.eval('tdEnsure("ja")');
   check(same("S.ja.today") && B.eval('tdState("ja").next') === 4, "device B continues the same list, and tdEnsure does not replace it after the pull");

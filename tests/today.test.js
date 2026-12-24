@@ -172,6 +172,30 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
   ev("tdAnswer=function(){throw new Error('test')};console.error=()=>{};tdLock=0"); btn(now(), "Next").click();
   check(ev("view.s") === "home" && $("#main").textContent.includes("could not be shown"), "an error on a tap shows the tabs with a note");
 
+  /* “Words of your last answer” does not contain the asked word or a word with the asked meaning */
+  dom = await start(); ({ d, W } = tools(dom, failures));
+  const last = `[{key:"p",text:"水とお茶と飲み物",meaning:"Water, tea and a drink.",tokens:[["水","mizu","water"],["お茶","ocha","tea"],["飲み物","nomimono","drink"]]}]`;
+  const detail = cur => ev(`(function(){const e=document.createElement("div");e.innerHTML=tdDetail("ja",${last},${cur});return [...e.querySelectorAll(".tdwt")].map(x=>x.textContent).join(",")+"|"+e.textContent;})()`);
+  let out = detail(`{type:"word",key:"水",text:"水",meaning:"drink"}`);
+  check(out.split("|")[0] === "お茶" && !out.includes("水") && !out.includes("drink"), "open question: no asked word, no word with the asked meaning: " + out);
+  check(detail(`{type:"word",key:"x",text:"駅",meaning:"station"}`).includes("水とお茶と飲み物"), "open question about another word: the last phrase is shown");
+
+  /* Colours: dark by default, applied before the app files, kept after a reload; bad values are normalised */
+  const theme = () => d.documentElement.getAttribute("data-theme");
+  check(theme() === "dark" && ev("S.settings.colours") === "dark", "colours are dark by default");
+  check(ev('normalize({settings:{colours:"blue"}}).settings.colours') === "dark", "a bad colours value becomes dark");
+  ev("view={s:'settings'};render()");
+  check(btn($("#main"), "Dark").getAttribute("aria-selected") === "true", "Settings: “Dark” is selected");
+  btn($("#main"), "Light").click(); check(theme() === "light" && d.querySelector('meta[name="theme-color"]').content === "#2F4A8A", "“Light” applies at once");
+  btn($("#main"), "Same as the phone").click(); check(theme() === null, "“Same as the phone” removes data-theme");
+  for (const c of ["light", "phone"]) {
+    const saved = JSON.stringify({ v: 1, settings: { colours: c } });
+    let early = "unset";
+    dom = makeDom({ db: null, failures, setup: w => { w.localStorage.setItem("language-steps-v1", saved); w.document.addEventListener("DOMContentLoaded", () => { early = w.document.documentElement.getAttribute("data-theme"); }); } });
+    await ready(dom);
+    check(early === (c === "phone" ? null : c) && dom.window.document.documentElement.getAttribute("data-theme") === early, "saved colours “" + c + "” apply on start: " + early);
+  }
+
   failures.forEach(f => console.log("FAIL:", f));
   console.log(failures.length ? failures.length + " failure(s)." : "Today screen test OK.");
   process.exit(failures.length ? 1 : 0);

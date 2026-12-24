@@ -103,14 +103,19 @@ function tdSafe(line,it){
   const words=t=>(String(t).toLowerCase().match(/[a-z]{4,}/g)||[]).filter(x=>!TD_COMMON.has(x));
   const answer=new Set(words(it.meaning));return !words(line).some(x=>answer.has(x));
 }
+/* A word of an earlier phrase that is the asked word, or has the asked meaning. */
+const tdAsked=(t,it)=>(!!it.text&&(t[0]===it.text||t[0]===it.kana))||(!!t[2]&&!!it.meaning&&sameMeaning(t[2],it.meaning));
 /* shown: the answered items that may be on the screen. */
 function tdDetail(l,shown,cur){
   const open=cur&&cur.type!=="learn";
   const src=cur&&!open?cur:shown.filter(x=>x.tokens&&(!cur||x.key!==cur.key)).pop();
   let h="";
   if(src){
-    const rows=src.tokens.filter(t=>!PUNCT.test(t[0])&&(t[1]||t[2])).map(t=>`<li><button class="tdw" data-a="${A(tdTap(()=>tdSpeak(typeof kanaOf==="function"?kanaOf(t[0],l):t[0],l)))}">${tdLang(l,t[0],"tdwt")}<span class="tdwm">${S.settings.showReading&&t[1]?`<span class="small muted">${esc(t[1])}</span><br>`:""}${esc(t[2])}</span>${ico("speaker",18)}</button></li>`).join("");
-    h+=uiCard(`<h2>${src===cur?"Words of this phrase":"Words of your last answer"}</h2>${src===cur?"":`<p>${tdLang(l,src.text,"cjk2")}<br><span class="small muted">${esc(src.meaning)}</span></p>`}<ul class="tdwords">${rows}</ul>`);
+    const all=src.tokens.filter(t=>!PUNCT.test(t[0])&&(t[1]||t[2])),words=open?all.filter(t=>!tdAsked(t,cur)):all;
+    /* While a question is open, the earlier phrase itself is left out when it contains the asked word. */
+    const whole=!open||(words.length===all.length&&!(cur.text&&src.text.includes(cur.text)));
+    const rows=words.map(t=>`<li><button class="tdw" data-a="${A(tdTap(()=>tdSpeak(typeof kanaOf==="function"?kanaOf(t[0],l):t[0],l)))}">${tdLang(l,t[0],"tdwt")}<span class="tdwm">${S.settings.showReading&&t[1]?`<span class="small muted">${esc(t[1])}</span><br>`:""}${esc(t[2])}</span>${ico("speaker",18)}</button></li>`).join("");
+    h+=uiCard(`<h2>${src===cur?"Words of this phrase":"Words of your last answer"}</h2>${src===cur||!whole?"":`<p>${tdLang(l,src.text,"cjk2")}<br><span class="small muted">${esc(src.meaning)}</span></p>`}<ul class="tdwords">${rows}</ul>`);
   }
   if(open)h+=uiCard(`<p class="small muted">The words of this item show here after your answer.</p>`);
   const sit=cur&&cur.situation&&TRIP[l].find(x=>x.t===cur.situation);
