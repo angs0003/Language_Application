@@ -7,7 +7,7 @@ A small separate Android app in `android/`. Its widget shows one travel phrase o
 - The widget lists one travel situation: the “You say” lines (polite form), then the “You will hear” lines, marked “They say”. The list scrolls.
 - A tap on a line speaks it with the phone’s own offline voice. If there is none, a message offers the voice settings.
 - Buttons at the bottom: previous and next situation, the other language (中文 or 日本語), Test, Talk. Chinese is the first language. Each language keeps its own situation.
-- Test lists the “You say” lines in English only. A tap speaks the line and shows it.
+- Test lists the “You say” lines in English only. A tap speaks the line and shows it, with a white border.
 - Talk opens Claude with a practice request for the situation. It needs internet; the request is sent only when the user presses send there.
 - Dark in every mode of the phone, with high contrast (the owner’s choice for the widget). From 560 dp wide (tablets) the list has two columns.
 - The app asks for no permission. No sign-in and no sync. No timers, no streaks, nothing moves on its own.

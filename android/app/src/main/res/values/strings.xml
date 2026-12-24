@@ -7,7 +7,7 @@
     <string name="to_japanese">日本語</string>
     <string name="to_chinese">中文</string>
     <string name="title">%1$s · %2$s · %3$d of %4$d</string>
-    <string name="title_test">Test · %1$s · %2$s · %3$d of %4$d</string>
+    <string name="title_test">Test: say it in %1$s, then tap · %2$s %3$d/%4$d</string>
     <string name="back">Previous situation</string>
     <string name="next">Next situation</string>
     <string name="back_arrow">‹</string>
@@ -15,11 +15,10 @@
     <string name="test">Test</string>
     <string name="stop_test">Stop</string>
     <string name="talk">Talk</string>
-    <string name="say_it">Say it in %1$s, then tap.</string>
     <string name="they_say">They say:</string>
     <string name="talk_request">Practise a short spoken %1$s conversation with me. Situation: %2$s. You play the local person. Use one short line at a time, with its reading and English meaning, then wait for my reply. Correct my mistakes literally.</string>
     <string name="close">Close</string>
-    <string name="intro">The widget shows the lines of one travel situation. Tap a line to hear it. The arrows change the situation. Test shows the English only: say the line, then tap it. Talk opens Claude to practise the situation and needs internet. Drag the edges of the widget to change its size.</string>
+    <string name="intro">1. Tap a line in the widget to hear it.\n2. The arrows change the situation.\n3. Test shows the English only. Say the line, then tap it.\nTalk opens Claude and needs internet.</string>
     <string name="add_widget">Add the widget to the home screen</string>
     <string name="add_by_hand">Press and hold an empty place on the home screen, tap Widgets, then choose Language Steps.</string>
     <string name="test_japanese">Test the Japanese voice</string>

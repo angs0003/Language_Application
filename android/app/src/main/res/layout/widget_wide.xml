@@ -16,7 +16,8 @@
         android:maxLines="1"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
-        android:paddingBottom="2dp"
+        android:includeFontPadding="false"
+        android:paddingBottom="3dp"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -28,12 +29,13 @@
         android:horizontalSpacing="6dp"
         android:numColumns="2"
         android:stretchMode="columnWidth"
-        android:verticalSpacing="4dp" />
+        android:verticalSpacing="3dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="4dp"
+        android:baselineAligned="false"
         android:orientation="horizontal">
 
         <Button
@@ -41,38 +43,40 @@
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1"
+            android:layout_weight="0.9"
             android:text="@string/back_arrow"
-            android:contentDescription="@string/back" />
+            android:contentDescription="@string/back" 
+            android:textSize="22sp" />
         <Button
             android:id="@+id/next"
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1"
+            android:layout_weight="0.9"
             android:layout_marginStart="4dp"
             android:text="@string/next_arrow"
-            android:contentDescription="@string/next" />
+            android:contentDescription="@string/next" 
+            android:textSize="22sp" />
         <Button
             android:id="@+id/switch_language"
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1.3"
+            android:layout_weight="1.4"
             android:layout_marginStart="4dp" />
         <Button
             android:id="@+id/test"
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1.3"
+            android:layout_weight="1.4"
             android:layout_marginStart="4dp" />
         <Button
             android:id="@+id/talk"
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1.3"
+            android:layout_weight="1.4"
             android:layout_marginStart="4dp"
             android:text="@string/talk" />
     </LinearLayout>

@@ -179,7 +179,7 @@ public class WidgetTest {
 
     @Test
     public void noButtonTextIsCutOffAtTheSmallestSize() {
-        place(300, 170);
+        place(300, 180);
         List<String> cut = new ArrayList<>();
         for (int round = 0; round < 3; round++) {
             instrumentation.runOnMainSync(() -> {

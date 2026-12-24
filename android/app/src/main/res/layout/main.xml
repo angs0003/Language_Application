@@ -15,6 +15,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/intro"
+            android:textColor="@color/ink"
             android:textSize="17sp" />
 
         <Button
@@ -31,6 +32,8 @@
 
         <Button
             android:id="@+id/test_chinese"
+            android:background="@drawable/button_plain"
+            android:textColor="@color/ink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -40,25 +43,32 @@
 
         <Button
             android:id="@+id/test_japanese"
+            android:background="@drawable/button_plain"
+            android:textColor="@color/ink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
             android:text="@string/test_japanese"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            android:layout_marginTop="8dp" />
 
         <Button
             android:id="@+id/voice_settings"
+            android:background="@drawable/button_plain"
+            android:textColor="@color/ink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
             android:text="@string/voice_settings"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            android:layout_marginTop="8dp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/offline_note"
+            android:textColor="@color/ink"
             android:textSize="15sp" />
     </LinearLayout>
 </ScrollView>

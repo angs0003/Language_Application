@@ -82,8 +82,8 @@ public class PhraseWidget extends AppWidgetProvider {
         RemoteViews views;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views = new RemoteViews(Map.of(
-                    new SizeF(300, 170), views(context, deck, id, R.layout.widget),
-                    new SizeF(WIDE_DP, 170), views(context, deck, id, R.layout.widget_wide)));
+                    new SizeF(300, 180), views(context, deck, id, R.layout.widget),
+                    new SizeF(WIDE_DP, 180), views(context, deck, id, R.layout.widget_wide)));
         } else {
             Bundle options = manager.getAppWidgetOptions(id);
             views = new RemoteViews(

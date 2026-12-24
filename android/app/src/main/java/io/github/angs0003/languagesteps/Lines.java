@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.view.View;
 import android.widget.RemoteViews;
 
 /** Makes one row of the widget's list. */
@@ -17,9 +18,11 @@ final class Lines {
         boolean hidden = deck.test() && !deck.isOpened(position);
         int accent = context.getColor("ja".equals(deck.lang()) ? R.color.ja : R.color.zh);
 
+        // A line that Test has shown has a white border, so that it differs from the lines that are still to be said.
+        v.setInt(R.id.row, "setBackgroundResource", deck.test() && !hidden ? R.drawable.row_open : R.drawable.row_background);
+        v.setViewVisibility(R.id.bottom, hidden ? View.GONE : View.VISIBLE);
         if (hidden) {
             v.setTextViewText(R.id.top, p.english);
-            v.setTextViewText(R.id.bottom, context.getString(R.string.say_it, context.getString("ja".equals(deck.lang()) ? R.string.japanese : R.string.chinese)));
         } else {
             v.setTextViewText(R.id.top, p.text);
             String mark = p.hear ? context.getString(R.string.they_say) + " " : "";

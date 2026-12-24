@@ -5,7 +5,7 @@
     android:minWidth="300dp"
     android:minHeight="180dp"
     android:minResizeWidth="300dp"
-    android:minResizeHeight="170dp"
+    android:minResizeHeight="180dp"
     android:previewImage="@drawable/app_icon"
     android:previewLayout="@layout/widget"
     android:resizeMode="horizontal|vertical"
