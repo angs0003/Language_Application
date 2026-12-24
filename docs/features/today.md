@@ -16,7 +16,7 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 ## The list and its date
 1. A new list is made when there is none or when the stored list is from an earlier date.
 2. A list dated 1 day ahead of this device is kept (another time zone). A list dated more than 1 day ahead is replaced, and it does not win a sync (`tdTooFar`).
-3. When the app is shown again (`visibilitychange`, `pageshow`) and the list is from an earlier date, the page is drawn again with a new list (`tdNewDay`).
+3. When the app is shown again (`visibilitychange`, `pageshow`) and the list is from an earlier date, the page is drawn again with a new list (`tdNewDay`, which also applies the date-based default language).
 
 ## Sizes
 1. Phone, also sideways: one column.
@@ -26,6 +26,13 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 
 5. While a question is open, the details show no words of an earlier phrase. After the last item, they show the words of the last answer.
 
+## Date-based default language
+1. While the user has not chosen a language, the app shows Chinese when the device date is 2027-01-31 or earlier, and Japanese from 2027-02-01 (`dateLang`, `applyDateLang`, js/core.js).
+2. A tap on a language control (the language button on this page, or the language menu on the tab screens, also on the language that is already shown) sets `S.settings.langChosen` to the time of the tap. That language then stays.
+3. The default is applied at start, after a sync, and by `tdNewDay` when the app is shown again on this page. It is not applied during a lesson. It does not save and does not change `S.updatedAt`.
+4. Sync: the later `langChosen` wins (`mergeLang`, `keepChoice` in js/sync.js). A language that was not chosen never replaces a chosen one.
+5. Progress from before this rule has no `langChosen`, so it gets the date default until the first tap.
+
 ## Menu, return and setting
 1. The menu button opens Learn, Practise, Listen, Travel, Settings and Close. Each tab screen then has the button “Today’s list” above the tab bar. System Back on a tab screen returns to the list; on the list it leaves the app; with the menu open it closes the menu.
 2. “Go to home” from a lesson goes to the list, or to the tab screen when the lesson was opened from the tabs (`tdFromTabs`).
@@ -34,4 +41,5 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 
 ## Tests
 - `tests/today-data.test.js` (data), `tests/today.test.js` (screen), `tests/today-review.test.js` (sync, older data, future date), `tests/phone/today.spec.js` (phone, tablet, offline, speed), registry names “Today list…” in tests/phone/screens/tabs.js.
+- `tests/default-language.test.js` (date-based default, chosen language, two devices). tests/helpers.js sets `window.LS_KEEP_LANG`, which switches the date default off in the other tests.
 - `window.LS_HOME="tabs"` makes the tabs the start screen. tests/helpers.js, phone.spec.js, a11y.spec.js and tools/shot.js set it (in `npm run shot`, open the list with `--js "openToday()"`).

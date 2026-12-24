@@ -52,9 +52,25 @@ const wKey=r=>r.lang+"|"+r.word,aKey=r=>r.lang+"|"+r.kind+"|"+r.key;
    a value that was changed on this device since then is kept, every other value comes from the database. Without base every value comes from the database. */
 function takeSettings(out,d,base){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),take=(to,k,from,was)=>{if(from[k]!==undefined&&(!was||same(to[k],was[k])))to[k]=from[k];};
-  if(d.lang)take(out,"lang",d,base);if(d.tab)take(out,"tab",d,base);
-  out.settings=Object.assign({},out.settings);for(const k in d.settings||{})take(out.settings,k,d.settings,base&&(base.settings||{}));
+  const dated=typeof applyDateLang==="function";/* the language is then merged by mergeLang; an older core.js from the offline cache has no dates */
+  if(d.lang&&!dated)take(out,"lang",d,base);if(d.tab)take(out,"tab",d,base);
+  out.settings=Object.assign({},out.settings);for(const k in d.settings||{})if(!(dated&&k==="langChosen"))take(out.settings,k,d.settings,base&&(base.settings||{}));
   for(const l of ["zh","ja"])for(const k in (d.per&&d.per[l])||{})if(k!=="phr"&&k!=="today")take(out[l],k,d.per[l],base&&((base.per||{})[l]||{}));
+}
+/* The time when the user chose a language (settings.langChosen), or 0. */
+const chosenAt=d=>{const t=d&&d.settings&&d.settings.langChosen;return Number.isFinite(t)&&t>0&&(d.lang==="zh"||d.lang==="ja")?t:0;};
+/* The language is merged on every pull: the later choice wins, also when this device saved later than the database. A default that nobody chose never replaces
+   a chosen language, and without any choice the date of this device decides. newer: the database row is newer than this device (decides between equal times). */
+function mergeLang(out,d,newer){
+  if(typeof applyDateLang!=="function")return;
+  const r=chosenAt(d),l=out.settings.langChosen||0;
+  if(r&&(r>l||(r===l&&newer))){out.lang=d.lang;out.settings=Object.assign({},out.settings,{langChosen:r});}
+  else if(!l)applyDateLang(out);
+}
+/* The whole settings row is written at once. When another device chose a language later than this one, the written row keeps that choice. */
+async function keepChoice(data){
+  const row=(await dbSelect("user_settings"))[0],d=row&&row.data,r=chosenAt(d);
+  return r>(data.settings.langChosen||0)?Object.assign({},data,{lang:d.lang,settings:Object.assign({},data.settings,{langChosen:r})}):data;
 }
 /* Daily list and phrase timing are merged on every pull, also when this device saved later than the database, so that no answer is lost:
    each phrase from the side with the newer u; the list of the later date; on the same date the one with more answers, then the newer u. */
@@ -72,8 +88,9 @@ function mergeRemote(st,rw,ra,rs,rl,base){
   /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
   if(rl)epMerge(out,rl);
-  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);if(typeof normHome==="function")out.settings.home=normHome(out.settings.home);if(typeof normColours==="function")out.settings.colours=normColours(out.settings.colours);}
-  if(rs&&rs.data)mergeToday(out,rs.data);
+  const newer=!!(rs&&rs.data)&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0);
+  if(newer){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);if(typeof normHome==="function")out.settings.home=normHome(out.settings.home);if(typeof normColours==="function")out.settings.colours=normColours(out.settings.colours);}
+  if(rs&&rs.data){mergeToday(out,rs.data);mergeLang(out,rs.data,newer);}
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
     const sv=(s.saved||[]).find(x=>x.w===r.word),su=sv?(sv.u||sv.t||1):0;
     if(ru>=Math.max(lu,su)){
@@ -160,7 +177,7 @@ async function dbPush(){
     for(let i=0;i<wNew.length;i+=500){const {error}=await DB.from("word_progress").upsert(wNew.slice(i,i+500));if(error)throw error;}
     for(const k of wDel){const [lang,word]=k.split("|");const {error}=await DB.from("word_progress").delete().eq("user_id",dbUser.id).eq("lang",lang).eq("word",word);if(error)throw error;delete dbLast.w[k];}
     for(let i=0;i<aNew.length;i+=500){const {error}=await DB.from("activity").upsert(aNew.slice(i,i+500));if(error)throw error;}
-    const sj=JSON.stringify(settings.data);if(sj!==dbLast.s){const {error}=await DB.from("user_settings").upsert(settings);if(error)throw error;dbLast.s=sj;}
+    const sj=JSON.stringify(settings.data);if(sj!==dbLast.s){settings.data=await keepChoice(settings.data);const {error}=await DB.from("user_settings").upsert(settings);if(error)throw error;dbLast.s=sj;}
     wNew.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});aNew.forEach(r=>{dbLast.a[aKey(r)]=1;});
     dbMsg="Saved to your account at "+new Date().toLocaleTimeString()+".";
     await epPush();

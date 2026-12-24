@@ -76,6 +76,12 @@ const check = (ok, msg) => { if (!ok) failures.push(msg); else console.log("ok:"
   check(E.W.eval("S.ja.resume && S.ja.resume.step") === 0 && E.W.eval("S.ja.resume.i") === 2 && E.W.eval("S.ja.resume.words.length") === 5, "another device receives the saved lesson place");
   E.W.eval("S.ja.resume=null;save()"); await wait(2200);
   check(T.user_settings[0].data.per.ja.resume === null, "clearing the saved place reaches the database");
+  // The chosen language and the time of the choice reach another device
+  A.W.eval("view={s:'home'};libSec=null;setLang('zh');setLang('ja')"); await wait(2200);
+  const chosen = A.W.eval("S.settings.langChosen");
+  check(chosen > 0 && T.user_settings[0].data.settings.langChosen === chosen, "the time of the language choice is saved in the database");
+  const ff = makeDom({ db: mockDB(store, user), failures }); await ready(ff); await wait(300);
+  check(ff.window.eval("S.lang") === "ja" && ff.window.eval("S.settings.langChosen") === chosen, "another device receives the chosen language");
   failures.forEach(f => console.log("FAIL:", f));
   console.log(failures.length ? failures.length + " failure(s)." : "Sync test OK.");
   process.exit(failures.length ? 1 : 0);

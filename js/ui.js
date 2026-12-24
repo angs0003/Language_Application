@@ -73,7 +73,7 @@ const LANG_OPTS=[["ja","日本語","Japanese"],["zh","中文","Chinese"]];
 function langMenuHTML(){
   const cur=LANG_OPTS.find(o=>o[0]===S.lang)||LANG_OPTS[0],open=!!view.langOpen;
   const btn=`<button class="langb" aria-haspopup="menu" aria-expanded="${open}" aria-label="Language: ${cur[2]}. Change language" data-a="${A(()=>{view.langOpen=!view.langOpen;render();})}"><span lang="${L[cur[0]].hl}">${cur[1]}</span>${ico("chevd",18)}</button>`;
-  const menu=open?`<button class="langscrim" aria-label="Close language menu" data-a="${A(()=>{view.langOpen=false;render();})}"></button><div class="langmenu" role="menu">${LANG_OPTS.map(o=>`<button role="menuitemradio" aria-checked="${o[0]===S.lang}" data-a="${A(()=>{view.langOpen=false;if(o[0]!==S.lang)setLang(o[0]);else render();})}"><span lang="${L[o[0]].hl}">${o[1]}</span> ${o[2]}</button>`).join("")}</div>`:"";
+  const menu=open?`<button class="langscrim" aria-label="Close language menu" data-a="${A(()=>{view.langOpen=false;render();})}"></button><div class="langmenu" role="menu">${LANG_OPTS.map(o=>`<button role="menuitemradio" aria-checked="${o[0]===S.lang}" data-a="${A(()=>{view.langOpen=false;if(o[0]!==S.lang)setLang(o[0]);else{S.settings.langChosen=Date.now();save();render();}/* the shown language counts as chosen too */})}"><span lang="${L[o[0]].hl}">${o[1]}</span> ${o[2]}</button>`).join("")}</div>`:"";
   return {btn,menu};
 }
 /* Learn */
