@@ -20,6 +20,7 @@ The content is a set of plain scripts in `content/parts/`, loaded in the order o
   questions). Inflected forms of theme verbs and い-adjectives count as the theme’s words. Write new themes with the sentences included.
 - **Sentence string** (stories and travel): tokens separated by `" / "`, each token
   `text|reading|meaning`; punctuation is a bare token; then `" = English translation"`.
+  The validator rejects `/` inside a word’s text, so a word break needs a space on both sides (`" / "`).
   Example: `"私|watashi|I / は|wa|(topic) / 学生|gakusei|student / です|desu|am / 。 = I am a student."`
   Japanese readings are romaji; write the particles は and を as `wa` and `o`.
   The kana づ is spelled “zu” and ぢ is spelled “ji” in romaji (not “dzu” or “dji”).
@@ -37,6 +38,7 @@ The content is a set of plain scripts in `content/parts/`, loaded in the order o
   transcript:[{t:startSeconds, line:"sentence string as above"}]}`. Add a transcript only for videos the owner chooses,
   and only with text the owner provides or approves. Times must increase.
 - **Casual lesson (in `CASUAL`, `{ja:[...], zh:[...]}`):** `{t:"Title", e:"Literal explanation.", p:[[politeSentence, casualSentence, "who you say the casual one to"], ...4 to 6 pairs]}`, sentence strings as above;
+  the third field has no leading “to” (the app adds it), and the validator rejects one;
   the two sentences of a pair must differ. Append only.
 - **Travel situation:** `{e, t, intro, facts[], hear[sentences], say[[polite, casual|null]], local[[word,reading,meaning,note]], etiq[], drill[[hearIdx, sayIdx]], role["h0","s0",...]}`.
 - Characters: Japanese story follows ゆい (Yui) in Tokyo with けん, 田中先生, 山田さん;
