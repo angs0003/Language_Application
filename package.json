@@ -22,5 +22,10 @@
     "js-yaml": "^4.1.0",
     "jsdom": "24.1.3",
     "prettier": "3.4.2"
+  },
+  "overrides": {
+    "jsdom": {
+      "parse5": "8.1.1"
+    }
   }
 }
