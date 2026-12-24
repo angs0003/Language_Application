@@ -15,8 +15,8 @@ learner who needs audio. The app must be **autism- and ADHD-friendly** (see sect
 
 ## 2. How to work with the owner
 
-1. **Agree the plan before building.** For anything bigger than a small fix, describe the
-   change (what, where, how it behaves) and wait for approval. This avoids rework.
+1. **Agree the plan before building** a new feature or a change to how a learner uses the app: describe
+   what, where and how it behaves, and wait for approval. Everything after that is done by agents (docs/loop.md).
 2. Communicate **literally and precisely**: no idioms, sarcasm, metaphors or implied meaning.
 3. **Lead with the answer.** Use numbered steps for processes and short sections for explanations.
 4. State **assumptions and next steps** explicitly. Use the same term for the same thing.
@@ -36,6 +36,7 @@ Read this file first. Then read only what the task needs (each file is short):
 | Content (words, stories, grammar, videos, travel) | docs/content-format.md |
 | Which file does what, which test covers what | docs/files.md |
 | Research, plans, agent team | docs/research/, docs/claude-code-team.md, docs/decisions/ |
+| **How a change is planned, reviewed, merged** | **docs/loop.md**, docs/lessons.md, docs/personas.md |
 | Several agents or branches at once | docs/parallel-work.md (file leases, docs notes, tests by file, merge queue) |
 | Planned work | docs/roadmap.md |
 | Why the agent team looks as it does, and open points | docs/decisions/0006-agent-team-migration.md |
@@ -81,15 +82,18 @@ The steps for a part of 150 words (themes, grammar points, chapters, kanji, word
 3. New visible text is literal and uses the existing terms.
 4. Changes are committed to a branch (never to `main`) and a pull request to `main` is open. Never push to `main`.
    Do not change `CACHE` in `sw.js` and do not run `npm run upload`: the Deploy workflow does both after the merge.
-5. Tell the owner what changed, in numbered points, with the pull request link. The owner merges after the `test` check is green.
+5. **Agents review and merge, not the owner** (docs/loop.md): `test` passes twice on the final commit, `code-reviewer` approves that commit,
+   then `node tools/gh.js merge <n> --yes`, which also checks the live app. At most 3 review rounds. **Still the owner:** live database or account settings,
+   deleting data, costs, permission prompts, real-phone tests, safety files and skipped tests, the plan of a new feature. Tell the owner the result in numbered points.
 6. For a UI change: run the `screen-verifier` subagent (screenshots in both languages at both phone sizes), and test every screen where the feature appears. A new screen is added to the area file `tests/phone/screens/<area>.js`. Before each push, run the phone tests of the touched area: `npm run test:phone:area -- <area>`. Run the full `npm run test:phone` once, before the pull request is opened.
 
 ## 9. Team setup in .claude/
 
 Commands (`.claude/commands/`): `/add-part`, `/check-content`, `/design-check`, `/release`, `/add-video`, `/curate-videos`, `/research`,
-`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, CI, merge after the owner says so, cleanup),
+`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, 2 test runs, review, merge, live check),
 `/shot` (screenshots of any screen at the phone sizes).
-Subagents (`.claude/agents/`, 16, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
+Subagents (`.claude/agents/`, 18, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`, `code-reviewer`, `ux-designer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
+`code-reviewer` (independent review of each commit; its verdict is a merge condition), `ux-designer` (user story, screen design, persona walk-through),
 `ui-engineer`, `test-runner`, `pr-watcher` (opens a draft pull request and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release`), `video-curator`
 (checks videos and writes the VIDS entry text; read-only, the content-writer adds approved entries), `data-engineer` (owns supabase.sql, js/sync.js, normalize() defaults and the sync tests).
 Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): the content validator runs after edits to a content part (`content/parts/*.js`) or `content/manifest.js`.
@@ -103,7 +107,7 @@ tests, with evidence), `/maintain` and `/content-gaps` monthly (automatic, see s
 `/content-report` monthly on the owner's computer. Inputs: GitHub issues (label `content-error` for content problems),
 `docs/ux-notes.md`, `docs/decisions/`. Delivery (decision 0004): agents work on a branch and open a pull request;
 GitHub Actions runs `test` on the pull request; `main` accepts changes only through a pull request with a green `test` check;
-after the owner merges, `deploy.yml` tests again, uploads content, sets `CACHE` and publishes to GitHub Pages.
+after the merge, `deploy.yml` tests again, uploads content, sets `CACHE` and publishes to GitHub Pages.
 Guide for the owner: `docs/claude-code-team.md`. Keep these files consistent with docs/design-rules.md, docs/content-format.md and sections 8 and 12 when rules change.
 
 ## 10. Roadmap

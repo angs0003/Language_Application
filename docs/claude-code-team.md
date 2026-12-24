@@ -19,8 +19,8 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/add-part ja 2 2` | Write Japanese Level 2, Part 2 (150 words, 10 grammar points, 15 chapters), reviewed and tested, not released |
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
-| `/release` | Security check, tests, commit to a branch, open a pull request (you merge; the Deploy workflow publishes) |
-| `/ship` | Draft pull request through pr-watcher (after screen-verifier for a screen change), CI result, merge after you say so, Deploy, docs, cleanup |
+| `/release` | Security check, tests, commit to a branch, open a pull request, then the loop in `docs/loop.md` |
+| `/ship` | Pull request, 2 test runs, independent review, merge by the agents, Deploy, live check, cleanup (`docs/loop.md`) |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -47,6 +47,8 @@ Improvement commands:
 | `content-checker` | Runs every automatic content check and lists findings (haiku) | nothing (read-only) |
 | `content-reviewer` | Reviews naturalness, register, consistency and level fit on a sample (opus) | nothing (read-only) |
 | `screen-verifier` | Screenshots on both phones in both languages, checked against the design rules | `tmp/shots/` only |
+| `ux-designer` | User story, acceptance criteria, screen design, persona walk-through (opus) | nothing (read-only) |
+| `code-reviewer` | Independent review of each commit; its verdict is a merge condition (opus) | nothing (read-only) |
 | `ui-engineer` | Screens, components, styles; keeps the design rules | `js/`, `index.html` |
 | `test-runner` | Runs tests and explains failures | nothing |
 | `pr-watcher` | Pushes the branch, opens a draft pull request with `tools/gh.js`, reports the checks (haiku); never merges | `tmp/pr-body.md` only |
@@ -72,7 +74,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 2. The content is already split into parts (`content/parts/`), so each teammate owns a different part file (docs/parallel-work.md).
 3. Ask for the team: "Create an agent team: one teammate writes Japanese Level 4 Part 6 in a new part file (for example content/parts/ja-part-15.js), one writes
    Chinese Level 4 Part 5 in a new part file (for example content/parts/zh-level4-part5.js), one checks both with the content-checker and content-reviewer rules. Use Sonnet for teammates."
-4. Review the shared task list with Ctrl+T, then run `/release` yourself and merge the pull request.
+4. Review the shared task list with Ctrl+T, then run `/release`.
 
 ## 6. Files the team reads and writes
 
@@ -89,8 +91,8 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 1. One task per conversation.
 2. Approve the plan before the build.
-3. Read the final report; it must list tests run and the pull request link.
-4. Merge only when the pull request shows a green `test` check. To undo a release, open the merged pull request
+3. Read the final report; it must list tests run, the review result, the live check and the pull request link.
+4. Agents merge when the conditions in `docs/loop.md` hold. To undo a release, open the merged pull request
    on GitHub and tap **Revert**, then merge the revert pull request.
 5. Keep `.env` on your computer only. The copy of the service key for the Deploy workflow lives in GitHub secrets.
 
@@ -98,7 +100,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 1. Claude Code works on a branch and opens a pull request (`/release`).
 2. GitHub runs the `test` check on the pull request.
-3. You read the pull request and merge it when `test` is green. This is the only manual step.
+3. An agent that did not write the code reviews it, and `node tools/gh.js merge` merges it when the conditions in `docs/loop.md` hold.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,
@@ -112,7 +114,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 3. **Pages source:** Settings → Pages → Build and deployment → Source: **GitHub Actions**. Then open
    Actions → Deploy → **Run workflow** once, to publish through the new workflow.
 4. **Protect main:** Settings → Rules → Rulesets → New branch ruleset. Target: the default branch.
-   Turn on **Require a pull request before merging** (required approvals: 0, because you are the only person)
+   Turn on **Require a pull request before merging** (required approvals: 0, because all agents use your account)
    and **Require status checks to pass**, add the check `test`. Turn on **Block force pushes**.
 
 ## 9. Working from GitHub (your phone is enough)
@@ -128,7 +130,7 @@ Everything in this repository is public, including Claude's comments and the Act
 | Comment `@claude <change>` on a pull request | Claude changes that pull request |
 | Open a pull request (or Claude opens one) | **Review** posts one comment: security, design rules, content checks, "Ready to merge" or not |
 | Nothing (1st of every month) | **Monthly** opens 2 issues: maintenance report and content gaps report. Comment `@claude do items 1 and 3` to act |
-| Merge a pull request with a green `test` check | **Deploy** publishes it |
+| A pull request is merged (by an agent session, `docs/loop.md`) | **Deploy** publishes it. A `@claude` run on GitHub opens the pull request and does not merge it |
 
 If Claude replies with a link named "Create PR" instead of opening the pull request, tap the link, then tap **Create pull request**.
 

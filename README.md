@@ -120,13 +120,13 @@ The repository includes a ready-made team setup: 8 commands, 8 subagents and 2 h
 3. Open a terminal in the folder, start Claude Code, and ask, for example:
    "Read CLAUDE.md, then add Japanese Level 2 Part 2."
 4. Claude Code follows `CLAUDE.md`: it edits the files, runs `npm test`, commits to a branch and opens a
-   pull request (`/release`). You merge the pull request on GitHub when the `test` check is green.
+   pull request (`/release`). Agents review and merge it (`docs/loop.md`).
 5. The Deploy workflow (`.github/workflows/deploy.yml`) then tests again, uploads new content, sets the cache
    version and publishes. One-time setup: `docs/claude-code-team.md`, section 8.
 
 ### What appears when
 
-- **Content, code or design changes** (after you merge the pull request): 1 to 3 minutes later, at the next start of the app.
+- **Content, code or design changes** (after the pull request is merged): 1 to 3 minutes later, at the next start of the app.
 
 ### Commands
 

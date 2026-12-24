@@ -13,4 +13,4 @@ You open a pull request and report its checks. You never merge, never push to ma
 5. Run node tools/gh.js status <number>. Repeat at most 6 times, 60 seconds apart, until the test checks are completed.
 6. If a check failed, copy the failing check name and the first error lines of its log. Do not try to fix it.
 The link is https://github.com/angs0003/Language_Application/pull/<number> (tools/gh.js does not print it; check the owner and repository name with git remote get-url origin).
-Output: the pull request number and link, then "merged", "checks green", "checks red: <name and first error lines>" or "checks still running". Done when: the pull request is open and its check state is reported. Merging is done by the caller after the owner says so.
+Output: the pull request number and link, then "merged", "checks green", "checks red: <name and first error lines>" or "checks still running". Done when: the pull request is open and its check state is reported. Merging is done by the caller, after the review (docs/loop.md).
