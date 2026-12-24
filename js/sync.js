@@ -7,7 +7,7 @@
    user_lines has two writers: the app writes its own columns (EP_APP_COLS) and the renhome runner writes the rest (line, level_tag, new_words, note, state "waiting"/"done").
    The app never upserts a whole row over the runner's columns, and lines sync in their own step, so a missing table does not stop the other tables. */
 const DB=window.LS_DB||null;
-let dbUser=null,dbMsg="",dbT=null,syBusy=false,syAgain=false,dbPulled=false,dbPulling=null;
+let dbUser=null,dbMsg="",dbT=null,syBusy=false,syAgain=false,dbPulled=false,dbPulling=null,dbBase=null,dbOk=false;
 const dbLast={w:{},a:{},s:""};
 const iso=t=>t?new Date(t).toISOString():null;
 const ms=t=>t?Date.parse(t):0;
@@ -48,12 +48,19 @@ function epMerge(out,rows){
   return out;
 }
 const wKey=r=>r.lang+"|"+r.word,aKey=r=>r.lang+"|"+r.kind+"|"+r.key;
-function mergeRemote(st,rw,ra,rs,rl){
+/* Settings and progress details from the database (d) into out. base, only for the first pull after a start, is the same data as it was at the start:
+   a value that was changed on this device since then is kept, every other value comes from the database. Without base every value comes from the database. */
+function takeSettings(out,d,base){
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),take=(to,k,from,was)=>{if(from[k]!==undefined&&(!was||same(to[k],was[k])))to[k]=from[k];};
+  if(d.lang)take(out,"lang",d,base);if(d.tab)take(out,"tab",d,base);
+  out.settings=Object.assign({},out.settings);for(const k in d.settings||{})take(out.settings,k,d.settings,base&&(base.settings||{}));
+  for(const l of ["zh","ja"])for(const k in (d.per&&d.per[l])||{})take(out[l],k,d.per[l],base&&((base.per||{})[l]||{}));
+}
+function mergeRemote(st,rw,ra,rs,rl,base){
   /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
   if(rl)epMerge(out,rl);
-  if(rs&&rs.data&&ms(rs.updated_at)>(st.updatedAt||0)){const d=rs.data;out.lang=d.lang||out.lang;out.tab=d.tab||out.tab;out.settings=Object.assign({},out.settings,d.settings||{});out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);
-    for(const l of ["zh","ja"])if(d.per&&d.per[l])Object.assign(out[l],d.per[l]);}
+  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);}
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
     const sv=(s.saved||[]).find(x=>x.w===r.word),su=sv?(sv.u||sv.t||1):0;
     if(ru>=Math.max(lu,su)){
@@ -71,7 +78,13 @@ function mergeRemote(st,rw,ra,rs,rl){
 }
 async function dbSelect(table){const out=[];let from=0;for(;;){const {data,error}=await DB.from(table).select("*").eq("user_id",dbUser.id).range(from,from+999);if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000;}return out;}
 /* Every sync needs a renewed sign-in. Without this check the library sends the request as "not signed in", and the database answers with empty tables instead of an error. */
-async function dbSession(){const {data}=await DB.auth.getSession();if(!data||!data.session)throw new Error("the app could not connect, or the sign-in has ended");dbUser=data.session.user;}
+async function dbSession(){const {data}=await DB.auth.getSession();if(!data||!data.session)throw new Error("the app could not connect, or the sign-in has ended");
+  /* Another tab signed in with another account: this progress belongs to the first account and is not sent to the second one. */
+  if(data.session.user.id!==dbUser.id)throw new Error("another account is signed in on this device. Close the app and open it again");}
+/* The progress from the database replaces the objects in S. A lesson or review that is open still holds the old objects, so its answers would be lost.
+   The pull therefore waits until the Learn, Practise, Listen, Travel or Settings screen is shown. */
+const dbCanMerge=()=>view.s==="home"||view.s==="settings";
+function dbLater(){clearTimeout(dbT);dbT=setTimeout(dbPush,3000);}
 /* One pull at a time: a second call gets the running one. */
 function dbPull(){if(!dbPulling)dbPulling=dbPullNow().finally(()=>{dbPulling=null;});return dbPulling;}
 async function dbPullNow(){
@@ -79,8 +92,9 @@ async function dbPullNow(){
   try{
     await dbSession();
     const [rw,ra,rsA]=await Promise.all([dbSelect("word_progress"),dbSelect("activity"),dbSelect("user_settings")]);
+    if(!dbCanMerge()){dbLater();return;}
     const rs=rsA[0]||null;
-    S=mergeRemote(S,rw,ra,rs);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+    S=mergeRemote(S,rw,ra,rs,null,dbPulled?null:dbBase);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
     rw.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});ra.forEach(r=>{dbLast.a[aKey(r)]=1;});if(rs)dbLast.s=JSON.stringify(rs.data);
     dbPulled=true;
     dbMsg="Progress loaded from your account at "+new Date().toLocaleTimeString()+".";
@@ -93,7 +107,7 @@ async function dbPullNow(){
 function epDbErr(e){const m=String(e&&(e.message||e.code)||e),c=e&&e.code;epDb.off=c==="PGRST205"||c==="42P01";epDb.msg=epDb.off?"Lines are kept on this phone only: the lines table is not set up in the database yet (run section 5 of supabase.sql in the Supabase SQL Editor).":"Could not sync lines: "+m+". They are kept on this phone.";}
 async function dbPullLines(){
   if(!DB||!dbUser)return;
-  try{const rl=await dbSelect("user_lines");S=normalize(epMerge(S,rl));try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}epDb.off=false;epDb.msg="";}
+  try{await dbSession();const rl=await dbSelect("user_lines");S=normalize(epMerge(S,rl));try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}epDb.off=false;epDb.msg="";}
   catch(e){epDbErr(e);}
 }
 async function epPush(){
@@ -120,8 +134,8 @@ function dbQueue(){if(!DB||!dbUser)return;clearTimeout(dbT);dbT=setTimeout(dbPus
 async function dbPush(){
   if(!DB||!dbUser)return;
   /* The app started without a connection: first get the progress of the other devices (dbPull ends with a push), so that older progress on this device does not replace it. */
-  if(!dbPulled)return dbPull();
-  if(syBusy){syAgain=true;return;}syBusy=true;
+  if(!dbPulled)return dbCanMerge()?dbPull():dbLater();
+  if(syBusy){syAgain=true;return;}syBusy=true;dbOk=false;
   try{
     await dbSession();
     const {words,acts,settings}=stateRows(S,dbUser.id);
@@ -135,6 +149,7 @@ async function dbPush(){
     wNew.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});aNew.forEach(r=>{dbLast.a[aKey(r)]=1;});
     dbMsg="Saved to your account at "+new Date().toLocaleTimeString()+".";
     await epPush();
+    dbOk=true;
   }catch(e){dbMsg=(navigator.onLine===false?"Offline. Changes are kept on this device and saved when the connection returns.":"Could not save to your account: "+(e.message||e)+". Changes are kept on this device.");}
   syBusy=false;if(syAgain){syAgain=false;dbPush();}
   if(view.s==="settings")render();
@@ -142,9 +157,22 @@ async function dbPush(){
 async function dbInit(){
   if(!DB)return;
   dbUser=window.LS_USER||null;/* set by js/loader.js, also when the app starts without a connection */
+  dbBase={at:S.updatedAt||0,data:JSON.parse(JSON.stringify(stateRows(S,"").settings.data))};
   if(!dbUser)return;
   window.addEventListener("online",()=>dbPush());
   await dbPull();
+}
+/* Sign out deletes the progress on this device, so it first saves it to the account. When that is not possible, nothing is deleted. */
+async function dbSignOut(){
+  const stay=why=>{dbMsg="You are still signed in, and nothing was deleted. "+why;render();};
+  for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
+  dbOk=false;await dbPush();
+  for(let i=0;i<100&&(syBusy||dbPulling);i++)await new Promise(r=>setTimeout(r,100));
+  if(!dbOk)return stay("The progress on this device could not be saved to your account. Check the internet connection, then tap Sign out again.");
+  if(["zh","ja"].some(l=>Object.values(S[l].eplines||{}).some(x=>x.op)))return stay("Some episode lines are only on this device, and sign out would delete them.");
+  let error;try{error=((await DB.auth.signOut())||{}).error;}catch(e){error=e;}
+  if(error)return stay("The sign out did not reach the database. Check the internet connection, then tap Sign out again.");
+  try{localStorage.removeItem(KEY);localStorage.removeItem("ls-content-cache");}catch(e){}location.reload();
 }
 /* ---------- Your data (docs/features/your-data.md) ----------
    One JSON file with the state S, made on the device. S holds no sign-in data (the session belongs to supabase-js, the user is in dbUser). */
@@ -169,6 +197,6 @@ function dataCard(){
 }
 function accountCard(){
   if(!DB)return `<div class="card"><h2>Account</h2><p class="small" style="margin:0">The database is not set up, so progress is saved on this device only. See README step 2.</p></div>`;
-  return `<div class="card"><h2>Account</h2><p class="small">Signed in as ${esc(dbUser&&dbUser.email||"")}. All progress is saved to your account automatically.</p>${dbMsg?`<p class="small"><strong>${esc(dbMsg)}</strong></p>`:""}<p class="small muted">Content version: ${esc(window.LS_CONTENT_VERSION||"bundled")}.</p><div class="inline"><button class="btn sec" data-a="${A(()=>{dbPull().then(render);})}">Sync now</button><button class="btn sec" data-a="${A(async()=>{try{await DB.auth.signOut();}catch(e){}try{localStorage.removeItem(KEY);localStorage.removeItem("ls-content-cache");}catch(e){}location.reload();})}">Sign out</button></div></div>`;
+  return `<div class="card"><h2>Account</h2><p class="small">Signed in as ${esc(dbUser&&dbUser.email||"")}. All progress is saved to your account automatically.</p>${dbMsg?`<p class="small"><strong>${esc(dbMsg)}</strong></p>`:""}<p class="small muted">Content version: ${esc(window.LS_CONTENT_VERSION||"bundled")}.</p><div class="inline"><button class="btn sec" data-a="${A(()=>{dbPull().then(render);})}">Sync now</button><button class="btn sec" data-a="${A(dbSignOut)}">Sign out</button></div></div>`;
 }
 

@@ -134,6 +134,72 @@ const text = (d) => d.window.document.getElementById("main").textContent;
   );
   check(store.tables.user_settings.length === 1, "the progress of this device is sent when the connection returns");
 
+  // 5b. A device with old progress details, used without a connection: newer details of another device are kept.
+  const seedOld = (w) => {
+    seed(w);
+    w.localStorage.setItem(
+      "language-steps-v1",
+      JSON.stringify({ v: 1, updatedAt: 1000, lang: "ja", ja: { gi: 2, lc: 2 }, zh: {} }),
+    );
+  };
+  const cloud = () => {
+    const c = {};
+    mockDB(c, null);
+    c.tables.content = store.tables.content;
+    c.tables.user_settings.push({
+      user_id: user.id,
+      data: { v: 1, lang: "ja", per: { ja: { gi: 40, lc: 40, videos: [{ id: "x", t: "x" }] }, zh: {} } },
+      updated_at: new Date().toISOString(),
+    });
+    return c;
+  };
+  const c2 = cloud();
+  let up = false;
+  const sdb = mockDB(c2, user);
+  sdb.auth.getSession = async () => (up ? { data: { session: { user } } } : { data: { session: null } });
+  const st = makeDom({ db: sdb, failures, setup: seedOld });
+  await ready(st);
+  await wait(100);
+  const ST = tools(st, failures);
+  ST.tab("Listen");
+  ST.W.eval("S.ja.lc=3;save()"); // changed on this device without a connection
+  ST.W.eval(`view={s:"cards"}`);
+  up = true;
+  st.window.dispatchEvent(new st.window.Event("online"));
+  await wait(200);
+  check(ST.W.eval("S.ja.gi") === 2, "progress is not merged while a session is open");
+  ST.W.eval("goHome();save()");
+  await wait(2000);
+  const per = c2.tables.user_settings[0].data.per.ja;
+  check(per.gi === 40 && per.videos.length === 1, "newer progress details of another device are kept");
+  check(per.lc === 3, "a detail changed on this device without a connection is kept");
+  // 5c. Sign out without a connection deletes nothing.
+  ST.W.eval(
+    `window.__out=0;DB.auth.signOut=async()=>{window.__out++;return{error:{message:"Failed to fetch"}}};S.ja.lc=4`,
+  );
+  await ST.W.eval("dbSignOut()");
+  check(
+    ST.W.eval("__out") === 1 &&
+      ST.W.localStorage.getItem("language-steps-v1") &&
+      ST.W.eval("dbMsg").includes("nothing was deleted"),
+    "a sign out that fails deletes nothing",
+  );
+  up = false;
+  await ST.W.eval("dbSignOut()");
+  check(
+    ST.W.eval("__out") === 1 && ST.W.eval("dbMsg").includes("could not be saved"),
+    "unsent progress stops the sign out",
+  );
+  // 5d. Another account in another tab: nothing is sent for it.
+  up = true;
+  ST.W.eval("window.LS_OTHER=1");
+  sdb.auth.getSession = async () => ({ data: { session: { user: { id: "user-2" } } } });
+  ST.W.eval(`S.ja.chRead.push(9);save()`);
+  await wait(1800);
+  check(
+    !c2.tables.activity.some((r) => r.key === "9") && ST.W.eval("dbUser.id") === user.id,
+    "progress is not sent to another account",
+  );
   // 6. No answer at all: the app starts after the waiting time.
   const hdb = mockDB(store, user);
   hdb.auth.getSession = () => new Promise(() => {});

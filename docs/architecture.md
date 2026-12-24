@@ -31,6 +31,7 @@ Moved from CLAUDE.md section 5 (features are in docs/features/).
 - `save()` → `dbQueue()` → after 1.5 s `dbPush()`: converts `S` to rows (`stateRows`), sends only changed rows,
   deletes word rows that no longer exist. Offline errors keep changes on the device; the `online` event retries.
 - `dbSession()` runs before every pull and push: without a renewed sign-in the database answers with empty tables instead of an error. After a start without a connection the first sync is a pull (`dbPulled`), so older progress on this device does not replace newer progress from another device.
+- The first pull after a start merges settings and progress details value by value (`takeSettings`, base = the values at the start). A pull waits while a lesson or review is open (`dbCanMerge`). `dbSignOut()` deletes the device copy only after the progress was saved and the sign out reached the database.
 - Start-up `dbPull()`: reads all three tables and merges with `mergeRemote`: settings from the newer side,
   each word from the newer side (timestamp `u` on srs and saved entries), activity as a union.
 - **Any new progress field must be added to `stateRows` and `mergeRemote`, and to `normalize()`.**
