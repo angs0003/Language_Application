@@ -71,10 +71,10 @@ create policy "own activity" on public.activity for all to authenticated using (
 drop policy if exists "own settings" on public.user_settings;
 create policy "own settings" on public.user_settings for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- 5. Episode lines (anime lines design, approved 2026-12-20): one row per line Ren captured from an
+-- 5. Episode lines (anime lines design, approved 2026-12-20): one row per line the owner captured from an
 --    episode. Private: the line text is never in the public repository or the shared content table.
 --    The phone writes state 'to do'; the anime-lines runner on renhome (angs0003/life-automation,
---    anime-lines/) splits and tags it and writes 'done', or 'waiting' with a note for Ren.
+--    anime-lines/) splits and tags it and writes 'done', or 'waiting' with a note for the owner.
 create table if not exists public.user_lines (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   lang text not null,
@@ -84,7 +84,7 @@ create table if not exists public.user_lines (
   speaker text,                      -- chip chosen at capture (Anya, Loid, Yor, Bond, other adult, other child)
   source text not null default 'capture',  -- capture, youtube, file, subtitle
   clip_url text,                     -- a lawful clip (YouTube section or a file on renhome), when there is one
-  heard text not null,               -- the text speech recognition wrote (or Ren typed)
+  heard text not null,               -- the text speech recognition wrote (or the owner typed)
   line text,                         -- sentence string "text|reading|meaning / ..." written by the runner
   level_tag text,                    -- child, keigo, polite, casual
   level_note text,
@@ -92,7 +92,7 @@ create table if not exists public.user_lines (
   new_words jsonb,
   missing_meanings jsonb,
   state text not null default 'to do' check (state in ('to do', 'waiting', 'done')),
-  note text,                         -- why the line waits on Ren
+  note text,                         -- why the line waits on the owner
   box int not null default 0,        -- review timing, same rules as words
   due timestamptz,
   lapses int not null default 0,
