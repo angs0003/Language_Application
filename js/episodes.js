@@ -157,11 +157,15 @@ function screenEpSession(){
   const v=view,n=v.items.length,x=epCur(v);
   const r={row:"title",title:"Episode lines",back:{label:"Back",fn:()=>epLeave(v,openEpList)},main:""};
   if(!n){r.prog="";r.main=uiCard(`<h2>No lines are ready</h2><p style="margin:0">Capture lines from an episode first. renhome prepares them, then they appear here.</p>`);r.next={label:"Capture a line",fn:()=>openEpCapture()};return r;}
+  /* A session shows the close button; "Exit now" stops the recording and speech recognition and opens the list. */
+  r.exit=true;r.exitFn=()=>epLeave(v,openEpList);
   if(v.k>=n||!x){
+    r.exitText="Every line you graded is saved.";
     r.prog=`<div class="ptext">Session finished</div><div class="bar"><i style="width:100%"></i></div>`;r.back={label:"Back",dis:true};
     r.main=uiCard(`<h2>Session finished</h2><p>${plural(n,"line")} practised. ${v.okN} understood.</p><p class="muted" style="margin:0">${v.again?plural(v.again,"line")+(v.again===1?" comes":" come")+" back tomorrow. ":""}${epLaterText(n,v.again)}</p>`,"tint");
     r.next={label:"Back to Listen",fn:()=>setTab("listen")};return r;
   }
+  r.exitText="Lines you already graded are saved. The other lines stay ready for your next session.";
   const step=v.phase==="hear"?1:v.phase==="say"?2:3;
   r.prog=`<div class="ptext">Line ${v.k+1} of ${n} · Step ${step} of 3</div><div class="bar"><i style="width:${Math.round((v.k*3+step-1)/(n*3)*100)}%"></i></div>`;
   const meta=[x.show,x.ep,x.spk].filter(Boolean).join(" · ");
@@ -169,6 +173,7 @@ function screenEpSession(){
   const child=x.tag==="child";
   if(v.phase==="hear"){
     r.main=uiCard(`${uiLabel("STEP 1: HEAR IT")}<p style="margin:6px 0">${meta?esc(meta)+". ":""}Listen to the line. The text appears in step 3.</p>${play}`);
+    r.back={label:"Back",fn:()=>{view.confirm=true;render();window.scrollTo(0,0);}};
     r.next={label:"Continue",fn:()=>epGo(v,child?"see":"say")};
     return r;
   }
