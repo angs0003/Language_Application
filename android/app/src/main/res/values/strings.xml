@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Language Steps</string>
+    <string name="widget_description">One travel phrase on your home screen</string>
+    <string name="japanese">Japanese</string>
+    <string name="chinese">Chinese</string>
+    <string name="to_japanese">Japanese</string>
+    <string name="to_chinese">Chinese</string>
+    <string name="place">%1$s · %2$s · %3$d of %4$d</string>
+    <string name="back">Back</string>
+    <string name="listen">Listen</string>
+    <string name="meaning">Meaning</string>
+    <string name="next">Next</string>
+    <string name="close">Close</string>
+    <string name="intro">The widget shows one travel phrase on your home screen. Tap Listen to hear it. Tap Meaning to see the English. Tap Next for the next phrase. The button at the top right of the widget changes the language.</string>
+    <string name="add_widget">Add the widget to the home screen</string>
+    <string name="add_by_hand">Press and hold an empty place on the home screen, tap Widgets, then choose Language Steps.</string>
+    <string name="test_japanese">Test the Japanese voice</string>
+    <string name="test_chinese">Test the Chinese voice</string>
+    <string name="voice_settings">Open voice settings</string>
+    <string name="offline_note">Do the two voice tests before your trip, with flight mode on. If a test shows a message, install that voice while you have internet.</string>
+    <string name="no_voice_title">No offline %1$s voice</string>
+    <string name="no_voice_message">This phone has no %1$s voice that works without internet. Install the voice in the voice settings while you have internet.</string>
+    <string name="install_voice">Open voice settings</string>
+    <string name="no_voice_settings">Open the phone’s Settings and search for “Text-to-speech”.</string>
+    <string name="volume_zero">The media volume is 0. Turn the volume up, then tap Listen again.</string>
+</resources>

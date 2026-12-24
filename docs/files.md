@@ -29,9 +29,12 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `.github/workflows/test.yml` | Runs `npm test` and `npm run lint` on every pull request (required check `test` before merging to `main`). |
 | `.github/workflows/deploy.yml` | After a merge to `main`: test, upload content if a file under `content/` changed (secrets in GitHub), set `CACHE`, publish to GitHub Pages. |
 | `.github/workflows/keep-database-active.yml` | 4 times a day: one read-only request to the `content` table with the public key, so that Supabase does not pause the free project for low activity. Fails when the database does not answer. |
+| `.github/workflows/android.yml` | Builds and tests the Android widget (emulators with Android 10 and 15); on `main` publishes the signed APK as a release. |
 | `tools/validate-content.js` | Structural check of the content, plus a content → rows → content round trip. |
 | `tools/add-word-breaks.js`, `tools/lib-word-breaks.js`, `tools/check-word-breaks.js` | Word breaks of the example sentence of every word (docs/content-format.md): `--todo` lists words, `--check file.json` checks a file, `file.json` adds it to `content.js`. `check-word-breaks.js` reports tokens whose meaning differs from the taught meaning of the same word (for review; it does not change anything). |
 | `tools/pin-actions.js` | Pins every GitHub Action in the workflow files by commit ID (a tag such as v4 can be moved to other code, a commit ID cannot): without a flag it prints what would change, with `--write` it rewrites the workflow files (protected files: run it in your own terminal or with `ALLOW_PROTECTED_EDIT=1`). |
+| `tools/build-widget-phrases.js` | Writes the widget’s phrases from the travel situations; the Android build runs it. |
+| `android/` | The Android home screen widget app (docs/features/android-widget.md). |
 | `tools/get-jmdict.js` | `npm run dict:get`: downloads the newest JMdict (English) to `tmp/dict/` for `tools/check-dictionary.js`, without the gh command. |
 | `tools/dictionary-exceptions.json` | Confirmed exceptions of `tools/check-dictionary.js` (`npm run dict`), per language: `{"zh": {"word": "reason"}, "ja": {"word": "reason"}}`. |
 | `tools/check-words.js` | `node tools/check-words.js <file.json>`: checks a JSON file of new Japanese themes before it is added to the content: 10 words per theme, 7 fields per word, no duplicate words, romaji that matches the kana, the word in its example. |
@@ -45,6 +48,7 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tests/smoke.js` | Simulated-browser flow test without a database. |
 | `tests/sync.test.js` | Simulated-database test: sign-in screen, content from the database, two-device progress sync. |
 | `tests/your-data.test.js` | Settings > Your data: content and name of the downloaded file, no sign-in data, nothing changed or sent, the line of text after the tap. |
+| `tests/widget.test.js` | The widget’s phrases, no permissions in the Android app, signing keys ignored by git. |
 | `tests/features.test.js` | Player, My words (filters, search, 4 practice modes), Mistakes practice and video player (speed, section loop, synced subtitles). |
 | `tests/review-timing.test.js` | Lapse counting, shorter gap after 2 lapses, kSet early practice, gradeCard on saved words, normalize of `lp`, sync of `lapses` and `saved_lapses` (stateRows, mergeRemote, cmpW, two devices). |
 | `tests/lesson-recall.test.js` | Lesson Quiz step: recall question (meaning only, reading typed or spoken, same-meaning words), “I can’t speak right now” flag, up to 2 due earlier words, repeat of wrong answers (once, at most 5), Summary from first answers, review result of earlier words. |
