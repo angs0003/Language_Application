@@ -118,6 +118,8 @@ create table if not exists public.coach_notes (
 );
 create index if not exists coach_notes_newest on public.coach_notes (user_id, lang, created_at desc);
 alter table public.coach_notes enable row level security;
+-- Supabase does not give a new table to signed-in users by itself. The connector only reads and adds notes.
+grant select, insert on public.coach_notes to authenticated;
 drop policy if exists "own notes" on public.coach_notes;
 create policy "own notes" on public.coach_notes for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 

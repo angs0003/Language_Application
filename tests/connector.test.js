@@ -17,7 +17,12 @@ async function fakeFetch(url, init = {}) {
   if (method === "POST") {
     const rows = [].concat(JSON.parse(init.body));
     if (table === "coach_notes") { tables.coach_notes.unshift(...rows.map(r => ({ ...r, created_at: new Date(NOW).toISOString() }))); return new Response(null, { status: 201 }); }
-    const fresh = rows.filter(r => !tables[table].some(x => x.lang === r.lang && x.word === r.word));
+    /* Like the real database: without the "prefer" header a duplicate is an error, and "merge-duplicates" replaces the row. */
+    const same = r => tables[table].findIndex(x => x.lang === r.lang && x.word === r.word);
+    const prefer = init.headers.prefer || "";
+    if (prefer.includes("merge-duplicates")) rows.forEach(r => { if (same(r) >= 0) tables[table][same(r)] = r; });
+    else if (!prefer.includes("ignore-duplicates") && rows.some(r => same(r) >= 0)) return new Response("duplicate key", { status: 409 });
+    const fresh = rows.filter(r => same(r) < 0);
     tables[table].push(...fresh);
     return new Response(JSON.stringify(fresh.map(r => ({ word: r.word }))), { status: 201 });
   }
@@ -65,6 +70,14 @@ async function fakeFetch(url, init = {}) {
   ok((await call("save_note", { language: "french", kind: "note", text: "x" })).error, "another language is refused");
   ok((await call("save_note", { language: "chinese", kind: "note", text: "Practised ordering tea." })).data.saved, "save_note");
   ok((await call("list_notes", { language: "chinese" })).data.notes[0].text === "Practised ordering tea.", "list_notes");
+
+  /* The database rules (supabase.sql section 6). They were run on a PostgreSQL server during development; here they must still be in the file. */
+  const sql = require("fs").readFileSync(path.join(__dirname, "../supabase.sql"), "utf8").replace(/\s+/g, " ");
+  ok(sql.includes("array['word_progress', 'activity', 'user_settings', 'user_lines', 'coach_notes']") && sql.includes("array['insert', 'update', 'delete']") && sql.includes("as restrictive for %s to authenticated"), "database rules: no change and no delete by Claude in all five tables");
+  const insert = (sql.match(/create policy "no oauth insert" on public\.word_progress as restrictive for insert.*?;/) || [""])[0];
+  ok(["lang in ('zh', 'ja')", "position('|' in word) = 0", "word !~ '^[A-Za-z_]+$'", "box = 0", "due is null", "saved_box = 0", "lapses = 0", "source = 'Claude'", "updated_at = timestamptz '1970-01-02 00:00:00+00'"].every(x => insert.includes(x)), "database rules: a word added by Claude has no review history and the old update time");
+  ok(["user_settings", "user_lines"].every(t => sql.includes(`create policy "no oauth read" on public.${t} as restrictive for select`)), "database rules: Claude cannot read settings or episode lines");
+  ok(sql.includes("grant select, insert on public.coach_notes to authenticated;"), "database rules: the notes table is open to signed-in users, for reading and adding only");
 
   /* The app: the added word appears in My words and is due; progress on the device wins over an added word. */
   const failures = [], app = makeDom({ failures });
