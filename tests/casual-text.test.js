@@ -32,15 +32,19 @@ function replaceIn(text, from, to) { const out = text.replace(from, to); if (out
       if (!M().includes("Casual (to ")) bad.push(at + ": the reading screen has no “Casual (to ” label");
       if (/\bto to\b/.test(M())) bad.push(at + ": “to to” on the reading screen");
       W.eval("startCasualQuiz(view)");
-      const items = JSON.parse(W.eval("JSON.stringify(view.items.map(q=>({q:q.question,why:q.why,o:q.opts.map(o=>o.text)})))"));
+      const items = JSON.parse(W.eval("JSON.stringify(view.items.map(q=>({q:q.question,why:q.why,o:q.opts.map(o=>o.text),en:q.opts.map(o=>o.english)})))"));
       if (!items.length) bad.push(at + ": the quiz has no questions");
       items.forEach((q, k) => {
         if (/\bto to\b/.test(q.q) || /\bto to\b/.test(q.why)) bad.push(`${at} question ${k + 1}: “to to” in ${q.q} / ${q.why}`);
         q.o.forEach(o => { if (o.includes("/")) bad.push(`${at} question ${k + 1}: “/” in the option ${o}`); });
+        q.en.forEach(e => { if (/\((to|from) [^)]*\)\s*$/.test(e)) bad.push(`${at} question ${k + 1}: a listener note in the choice ${e}`); });
       });
     }
     check(!bad.length, l + ": every lesson and quiz text is correct" + (bad.length ? " | " + bad.join(" | ") : ""));
   }
+
+  W.eval("S.lang='zh';libSec=null;openCasual(11)");
+  check(M().includes("(to a teacher)"), "zh lesson 12: the reading screen still shows “(to a teacher)”");
 
   const clean = validate(t => t);
   check(clean.status === 0 && clean.out.includes("Content OK."), "the validator accepts the unchanged copy");

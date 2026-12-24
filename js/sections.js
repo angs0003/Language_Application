@@ -334,9 +334,11 @@ function homeCasual(l,r){
 }
 function startCasualQuiz(v){
   const l=S.lang,c=casualLesson(l,v.i),fw=[],rv=[];
+  /* A choice leaves out the English note in brackets at the end (“to a teacher”): it would show which version is polite. */
+  const opt=s=>{const o=optOf(s);o.english=o.english.replace(/\s*\([^()]*\)\s*$/,"");return o;};
   c.p.forEach(x=>{const pt=sentText(x.p),ct=sentText(x.c);if(pt===ct)return;
-    fw.push(mkGramQ({question:`Which would you say to ${x.who}?`,options:[optOf(x.c),optOf(x.p)],answer:0,why:`This is the casual version. People say it to ${x.who}. The other version is polite.`},l,false));
-    rv.push(mkGramQ({question:"Which version is polite?",options:[optOf(x.p),optOf(x.c)],answer:0,why:`This is the polite version. The other version is casual, for ${x.who}.`},l,false));});
+    fw.push(mkGramQ({question:`Which would you say to ${x.who}?`,options:[opt(x.c),opt(x.p)],answer:0,why:`This is the casual version. People say it to ${x.who}. The other version is polite.`},l,false));
+    rv.push(mkGramQ({question:"Which version is polite?",options:[opt(x.p),opt(x.c)],answer:0,why:`This is the polite version. The other version is casual, for ${x.who}.`},l,false));});
   v.items=shuffle(fw).concat(shuffle(rv));v.k=0;v.mode="quiz";render();window.scrollTo(0,0);
 }
 function screenCasual(){
