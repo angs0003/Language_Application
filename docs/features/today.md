@@ -10,6 +10,11 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 5. When the setting “Read words and sentences aloud” is on, the next item is read after a tap (not for “say” and mistake items, because that would give the answer). “Listen” items have “Show the text”. When the sound does not play: “This device did not play the sound. Read the text instead.”
 6. Words can be tapped (`openWord`) on “learn” items and on answered cards, never in an open question.
 7. Last card: “Do 10 more” (`tdMore`, shown when `tdCanMore`) and one secondary button: “Start placement quiz” when not placed, otherwise the next step of `planSteps` (lesson or story).
+8. `tdAnswer` refuses an item that is not the shown one (other date, key or type, for example after a sync replaced the list), and the page is drawn again.
+
+## The list and its date
+1. A new list is made when there is none or when the stored list is from an earlier date.
+2. A list dated 1 day ahead of this device is kept (another time zone). A list dated more than 1 day ahead is replaced, and it does not win a sync (`tdTooFar`).
 
 ## Sizes
 1. Phone, also sideways: one column.
@@ -24,5 +29,5 @@ The app starts on one page with a short list of items. Data and rules: `js/today
 4. Fallback: when `js/today.js` or `js/today-screen.js` does not load, or the screen throws an error, the tabs are shown with a literal note.
 
 ## Tests
-- `tests/today-data.test.js` (data), `tests/today.test.js` (screen), `tests/phone/today.spec.js` (phone, tablet, offline, speed), registry names “Today list…” in tests/phone/screens/tabs.js.
+- `tests/today-data.test.js` (data), `tests/today.test.js` (screen), `tests/today-review.test.js` (sync, older data, future date), `tests/phone/today.spec.js` (phone, tablet, offline, speed), registry names “Today list…” in tests/phone/screens/tabs.js.
 - `window.LS_HOME="tabs"` makes the tabs the start screen. tests/helpers.js, phone.spec.js, a11y.spec.js and tools/shot.js set it (in `npm run shot`, open the list with `--js "openToday()"`).

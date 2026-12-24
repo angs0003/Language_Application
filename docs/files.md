@@ -17,6 +17,8 @@ Moved from CLAUDE.md section 4.
 | `js/listen.js` | Podcast, My words, text modes, Watch, player, video player. |
 | `js/kanji.js` | Kana and kanji lessons, kanji cards, furigana, TV list. |
 | `js/sync.js` | Database sync, and the Settings cards Account and Your data (`downloadData`). |
+| `js/today.js` | Daily list: content of the list, answers, review timing of travel phrases. No screen code (docs/features/today.md). Optional in the loader. |
+| `js/today-screen.js` | The start screen “Today’s list” (`screenToday`) and its menu. Optional in the loader. |
 | `js/ui.js` | Icons, components, the 4 tab screens, sub-screens (`openSub`), recommendations, the `render()` shell and start-up. |
 
 The app files share one global scope and load in the order of `APP_FILES`. Keep that order; a file may only use, at load time,
@@ -50,6 +52,10 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tests/sign-in.test.js` | Sign-in screen (failed link, two taps, email limits, no connection), start without a connection with a saved sign-in, first sync after such a start, addresses in sw.js. |
 | `tests/your-data.test.js` | Settings > Your data: content and name of the downloaded file, no sign-in data, nothing changed or sent, the line of text after the tap. |
 | `tests/widget.test.js` | The widget’s phrases, no permissions in the Android app, signing keys ignored by git. |
+| `tests/today-data.test.js` | Daily list data: composition, answers, repeat, “Do 10 more”, new day, bad data, two devices, app files listed for offline use. |
+| `tests/today.test.js` | The screen “Today’s list”: every item answered by taps in both languages, reload, double tap, menu and return, setting “Start screen”, fallback to the tabs. |
+| `tests/today-review.test.js` | Daily list regressions: a sync during an open list, a settings row from an older app version, mixed offline cache files, a list dated in the future. |
+| `tests/phone/today.spec.js` | Phone and tablet tests of “Today’s list”: layouts, long options, word taps, System Back, fallback, offline reload, time of the first screen and of a tap. |
 | `tests/features.test.js` | Player, My words (filters, search, 4 practice modes), Mistakes practice and video player (speed, section loop, synced subtitles). |
 | `tests/review-timing.test.js` | Lapse counting, shorter gap after 2 lapses, kSet early practice, gradeCard on saved words, normalize of `lp`, sync of `lapses` and `saved_lapses` (stateRows, mergeRemote, cmpW, two devices). |
 | `tests/lesson-recall.test.js` | Lesson Quiz step: recall question (meaning only, reading typed or spoken, same-meaning words), “I can’t speak right now” flag, up to 2 due earlier words, repeat of wrong answers (once, at most 5), Summary from first answers, review result of earlier words. |

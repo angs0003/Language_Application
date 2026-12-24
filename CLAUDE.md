@@ -42,15 +42,15 @@ Read this file first. Then read only what the task needs (each file is short):
 
 ## 3. Design rules (summary; full text in docs/design-rules.md)
 
-1. Bottom tab bar with 4 tabs (Learn, Practise, Listen, Travel); no 5th tab. Language drop-down and profile button in the top bar.
-2. One primary action per screen (the highlighted card on tab screens, the right-hand bottom button elsewhere). Back is the left-hand button.
+1. The app starts on “Today’s list” (no tab bar, no top bar; docs/features/today.md). Its menu opens the 4 tabs (Learn, Practise, Listen, Travel); no 5th tab. Tab screens: tab bar; language drop-down and profile button at the top.
+2. One primary action per screen (the highlighted card on tab screens, the right-hand bottom button elsewhere). Back is the left-hand button (“Today’s list” has no Back).
 3. Lesson template: close button and progress bar, one content area, Back and Continue. Quiz feedback in the bottom panel (green correct, red incorrect).
 4. No emoji in the interface: line icons through `ico(name)`, status marks `STATUS.*`.
 5. Components from js/ui.js (`uiCard`, `uiBtn` with pri, sec, link, `uiRow`, ...); every icon-only button needs an `aria-label`.
 6. Colour comes from the language (`body[data-lang]`): Japanese indigo, Chinese red. Tabs have no colours of their own. Fonts: Atkinson Hyperlegible; Noto Sans JP/SC for characters.
 7. Touch targets at least 44 px; body text 17 px.
 8. No timers, no auto-advance, no streak loss, no leaderboards, no flashing or animation.
-9. Literal feedback, "I do not know" on every question, Check answer before any result, Back to see earlier answers.
+9. Literal feedback, "I do not know" on every question, Check answer before any result, Back to see earlier answers (“Today’s list”: one tap answers, no Check answer; answered items stay above).
 10. Tapping a word opens a callout with its reading and meaning and reads it aloud; the star on the New word card saves it.
 11. Light and dark mode through the tokens. Use ’ and “ ” in visible text.
 
@@ -62,7 +62,7 @@ Never commit `.env`; never put the service key in browser code; do not change `C
 ## 5. App architecture (details in docs/architecture.md and docs/features/)
 
 - Progress state `S` is saved with `save()` after any change and loaded through `normalize()`. **Any new progress field must be added to `stateRows`, `mergeRemote` and `normalize()`.**
-- `render()` (js/ui.js) calls one `screenX()` per view (`view.s`); buttons use `data-a="${A(fn)}"`.
+- `render()` (js/ui.js) calls one `screenX()` per view (`view.s`; start: `today`); buttons use `data-a="${A(fn)}"`.
 - AI: `AI_OFF=true`. Never call AI APIs from the browser.
 
 ## 6. Content format (docs/content-format.md)
