@@ -38,15 +38,17 @@ function mockDB(store, user) {
     auth: { getSession: async () => ({ data: { session: user ? { user } : null } }), signInWithOtp: async () => ({ error: null }), signOut: async () => ({ error: null }) }
   };
 }
-function makeDom({ db, failures }) {
+/* url and before(window) are optional: the address of the page, and code that runs before the page starts (for example to fill localStorage). */
+function makeDom({ db, failures, url, before }) {
   let html = fs.readFileSync(path.join(root, "index.html"), "utf8")
     .replace(/<script src="config\.js"><\/script>/, "<script>window.LS_CONFIG=" + JSON.stringify(db ? { supabaseUrl: "https://db.test", supabaseAnonKey: "anon" } : {}) + ";</script>")
-    .replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"><\/script>/, "");
+    .replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"[^>]*><\/script>/, "");
   const vc = new VirtualConsole(); vc.on("jsdomError", e => { failures.push("page error: " + e.message); });
-  const dom = new JSDOM(html, { url: "https://app.test/index.html", runScripts: "dangerously", resources: new FileLoader(), virtualConsole: vc, beforeParse(w) {
+  const dom = new JSDOM(html, { url: url || "https://app.test/index.html", runScripts: "dangerously", resources: new FileLoader(), virtualConsole: vc, beforeParse(w) {
     w.scrollTo = () => {}; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
     w.speechSynthesis = { speak(u) { setTimeout(() => u.onend && u.onend(), 1); }, cancel() {}, getVoices() { return []; } };
     if (db) w.supabase = { createClient: () => db };
+    if (before) before(w);
   } });
   return dom;
 }

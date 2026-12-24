@@ -6,11 +6,17 @@ Moved from CLAUDE.md section 5 (features are in docs/features/).
 ### Start-up (js/loader.js)
 1. No database configured → load `content/manifest.js` and each part of `content/parts/` in its order, then the app files (`LS_CONTENT_SOURCE="bundled"`).
 2. Database configured and no session → show the sign-in screen only. The app files are not loaded.
+   One request for a sign-in email at a time (the button is off while it runs), because a second email cancels the link in the first one.
+   A link that failed returns with `#error=...` in the address: `failedLink()` shows the reason and removes it from the address before the database library reads it.
+   `sendError()` turns the replies of the server (wait N seconds, email limit, no connection) into literal text.
+2a. **A saved sign-in, but no connection** (or a stopped database): the library cannot renew a sign-in that is older than one hour and returns no session. The library keeps the saved sign-in in `localStorage` in that case (`savedSignIn()`), and removes it only when the sign-in has really ended. With a device copy of the content the app starts from the copy: at once when the device reports that it is offline, otherwise after at most 5 seconds. `window.LS_USER` holds the user for js/sync.js.
 3. Session → read `meta:version` from `content`. If it differs from the device copy (`localStorage["ls-content-cache"]`),
    download all content rows and rebuild the globals with `buildContent`. Then load the app files
    (`LS_CONTENT_SOURCE="database"`). Offline → use the device copy.
 3a. **Offline copy protection** (`window.LS_STORE` in js/loader.js, `storageLines` in js/lessons.js): after the content is loaded the loader checks that the device copy was saved (`cache` ok or failed, size in `kb`) and asks the browser not to remove it (`navigator.storage.persist()`, `persisted` true, false or null while unknown). Settings > Device check shows these as literal lines. Safari answers `persist()` from usage history and shows no prompt; a refusal is shown with the advice to add the app to the Home Screen.
 4. Content globals: `ZH, JA, GR, STORY_ZH, STORY_JA, STORY, TRIP_ZH, TRIP_JA, PARTS, LEVELS, VIDS`.
+
+5. **Files from other hosts:** the database library and the font styles have `crossorigin` in index.html and are listed in `OTHER` in sw.js, so that the service worker can save them. Keep the addresses in both files the same (tested in `tests/sign-in.test.js`).
 
 ### Database tables (supabase.sql)
 - `content(key, lang, kind, ord, level, part, data)`: kinds `theme`, `chapter`, `grammar`, `trip`, `meta`
@@ -24,6 +30,7 @@ Moved from CLAUDE.md section 5 (features are in docs/features/).
 - The in-memory state `S` is the working model (also saved in `localStorage` key `language-steps-v1`).
 - `save()` → `dbQueue()` → after 1.5 s `dbPush()`: converts `S` to rows (`stateRows`), sends only changed rows,
   deletes word rows that no longer exist. Offline errors keep changes on the device; the `online` event retries.
+- `dbSession()` runs before every pull and push: without a renewed sign-in the database answers with empty tables instead of an error. After a start without a connection the first sync is a pull (`dbPulled`), so older progress on this device does not replace newer progress from another device.
 - Start-up `dbPull()`: reads all three tables and merges with `mergeRemote`: settings from the newer side,
   each word from the newer side (timestamp `u` on srs and saved entries), activity as a union.
 - **Any new progress field must be added to `stateRows` and `mergeRemote`, and to `normalize()`.**

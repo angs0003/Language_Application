@@ -7,7 +7,7 @@
    user_lines has two writers: the app writes its own columns (EP_APP_COLS) and the renhome runner writes the rest (line, level_tag, new_words, note, state "waiting"/"done").
    The app never upserts a whole row over the runner's columns, and lines sync in their own step, so a missing table does not stop the other tables. */
 const DB=window.LS_DB||null;
-let dbUser=null,dbMsg="",dbT=null,syBusy=false,syAgain=false;
+let dbUser=null,dbMsg="",dbT=null,syBusy=false,syAgain=false,dbPulled=false,dbPulling=null;
 const dbLast={w:{},a:{},s:""};
 const iso=t=>t?new Date(t).toISOString():null;
 const ms=t=>t?Date.parse(t):0;
@@ -70,13 +70,19 @@ function mergeRemote(st,rw,ra,rs,rl){
   return out;
 }
 async function dbSelect(table){const out=[];let from=0;for(;;){const {data,error}=await DB.from(table).select("*").eq("user_id",dbUser.id).range(from,from+999);if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000;}return out;}
-async function dbPull(){
+/* Every sync needs a renewed sign-in. Without this check the library sends the request as "not signed in", and the database answers with empty tables instead of an error. */
+async function dbSession(){const {data}=await DB.auth.getSession();if(!data||!data.session)throw new Error("the app could not connect, or the sign-in has ended");dbUser=data.session.user;}
+/* One pull at a time: a second call gets the running one. */
+function dbPull(){if(!dbPulling)dbPulling=dbPullNow().finally(()=>{dbPulling=null;});return dbPulling;}
+async function dbPullNow(){
   if(!DB||!dbUser)return;
   try{
+    await dbSession();
     const [rw,ra,rsA]=await Promise.all([dbSelect("word_progress"),dbSelect("activity"),dbSelect("user_settings")]);
     const rs=rsA[0]||null;
     S=mergeRemote(S,rw,ra,rs);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
     rw.forEach(r=>{dbLast.w[wKey(r)]=JSON.stringify(cmpW(r));});ra.forEach(r=>{dbLast.a[aKey(r)]=1;});if(rs)dbLast.s=JSON.stringify(rs.data);
+    dbPulled=true;
     dbMsg="Progress loaded from your account at "+new Date().toLocaleTimeString()+".";
     await dbPullLines();
     if(view.s==="home"||view.s==="settings")render();
@@ -110,8 +116,12 @@ async function epPush(){
 const cmpW=r=>[r.box,r.due,r.saved,r.reading,r.meaning,r.sentence,r.source,r.saved_box,r.saved_due,r.lapses||0,r.saved_lapses||0,r.sentence_tokens||null];
 function dbQueue(){if(!DB||!dbUser)return;clearTimeout(dbT);dbT=setTimeout(dbPush,1500);}
 async function dbPush(){
-  if(!DB||!dbUser)return;if(syBusy){syAgain=true;return;}syBusy=true;
+  if(!DB||!dbUser)return;
+  /* The app started without a connection: first get the progress of the other devices (dbPull ends with a push), so that older progress on this device does not replace it. */
+  if(!dbPulled)return dbPull();
+  if(syBusy){syAgain=true;return;}syBusy=true;
   try{
+    await dbSession();
     const {words,acts,settings}=stateRows(S,dbUser.id);
     const wNew=words.filter(r=>dbLast.w[wKey(r)]!==JSON.stringify(cmpW(r)));
     const present=new Set(words.map(wKey)),wDel=Object.keys(dbLast.w).filter(k=>!present.has(k));
@@ -129,7 +139,7 @@ async function dbPush(){
 }
 async function dbInit(){
   if(!DB)return;
-  try{const {data}=await DB.auth.getSession();dbUser=data&&data.session?data.session.user:null;}catch(e){}
+  dbUser=window.LS_USER||null;/* set by js/loader.js, also when the app starts without a connection */
   if(!dbUser)return;
   window.addEventListener("online",()=>dbPush());
   await dbPull();
