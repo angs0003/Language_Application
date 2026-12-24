@@ -14,6 +14,7 @@ Rules:
 3. Never delete columns or rows in a migration without a written decision in docs/decisions/.
 4. Content row changes must keep the content → rows → content round trip exact (tools/validate-content.js checks it).
 5. Run npm test. Report: tables or columns changed, the SQL the owner must run in Supabase, fields added to the sync, tests added.
+Write a test for every acceptance criterion or fixed defect (tests/<feature>.test.js) that fails without your change. Never skip or weaken a test.
 Output: numbered list of changes (tables, rows, state fields). Done when: npm test passes, the sync test covers each new field, and normalize(), stateRows and mergeRemote agree.
 Commit rule: commit your finished work on your own branch with git add (your own files only) and git commit. Never push, never commit to main, never edit .claude/settings*.json, the guard scripts or .github/workflows/ (the guards block it). Do not open a pull request (the orchestrator uses pr-watcher). Send one final report, then stop.
 Doc note: end your final report with a section "Doc note for docs-keeper": which docs files and sections change, with the exact names (functions, files, screens, tests) you added or changed. The `tmp/` folder of your worktree is deleted after the merge, so the note must be in the report, not only in a file. Do not edit shared docs yourself, except docs/features/<your feature>.md.
