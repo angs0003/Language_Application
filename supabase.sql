@@ -138,5 +138,22 @@ begin
   end loop;
 end $$;
 
+--    A new word from an OAuth sign-in must have the form that the connector writes: a new word in My words,
+--    no review history, and the old update time. Any other row could make the app delete or replace real progress.
+create policy "no oauth insert" on public.word_progress as restrictive for insert to authenticated with check (
+  (auth.jwt() ->> 'client_id') is null or (
+    lang in ('zh', 'ja') and position('|' in word) = 0 and char_length(word) between 1 and 40
+    and box = 0 and due is null and saved and saved_box = 0 and saved_due is null
+    and lapses = 0 and saved_lapses = 0 and sentence_tokens is null and source = 'Claude'
+    and updated_at = timestamptz '1970-01-02 00:00:00+00'
+    and char_length(coalesce(reading, '')) <= 80 and char_length(coalesce(meaning, '')) <= 200
+    and char_length(coalesce(sentence, '')) <= 200));
+
+--    The connector does not use settings or episode lines, so an OAuth sign-in cannot read them.
+drop policy if exists "no oauth read" on public.user_settings;
+create policy "no oauth read" on public.user_settings as restrictive for select to authenticated using ((auth.jwt() ->> 'client_id') is null);
+drop policy if exists "no oauth read" on public.user_lines;
+create policy "no oauth read" on public.user_lines as restrictive for select to authenticated using ((auth.jwt() ->> 'client_id') is null);
+
 -- Remove the table from the first version of this app, if it exists.
 drop table if exists public.progress;

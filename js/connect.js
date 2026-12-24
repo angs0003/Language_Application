@@ -49,6 +49,7 @@
       `Account: ${session.user.email}${typeof count === "number" ? `. Words in this account: ${count}.` : "."}`,
       "Claude can read your progress, add new words to My words, and save practice notes.",
       "Claude cannot change or delete your progress.",
+      "Allow only if you started this yourself, in your own Claude account, a moment ago.",
     ], [["Allow", "pri", answer("approve")], ["Do not allow", "", answer("deny")]]);
   }
   start().catch(e => stop(e.message || String(e)));
