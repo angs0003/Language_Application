@@ -16,7 +16,7 @@ Connector address: `https://<project>.supabase.co/functions/v1/language-steps`
 
 ## What Claude can do
 
-`get_progress`, `list_words`, `check_words`, `list_notes` read. `add_words` adds words to My words. `save_note` adds a
+`get_progress`, `list_words`, `list_travel_phrases`, `check_words`, `list_notes` read. `add_words` adds words to My words. `save_note` adds a
 note or a recommendation. There is no tool and no database permission that changes or deletes a row.
 
 ## Security
@@ -29,7 +29,9 @@ note or a recommendation. There is no tool and no database permission that chang
 5. The database rules do not cover the account addresses (`/auth/v1/...`). Supabase Auth 2.198.0 and later refuses
    an OAuth token there for password and email changes. Check the version before the OAuth server is turned on.
 6. The token can read `word_progress`, `activity`, `coach_notes`, `content` and the account email.
-7. No secret is stored in the repository or in Claude. The function uses the public key only.
+7. Travel phrase progress is in `user_settings`, which the token cannot read. The database function
+   `connector_travel` returns only `phr` and `today` of the user's own row. It reads only.
+8. No secret is stored in the repository or in Claude. The function uses the public key only.
 
 ## Sync rules
 

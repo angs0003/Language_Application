@@ -2,6 +2,7 @@
 // See docs/features/claude-connector.md. No dependencies, so npm test runs this file with Node.
 // Every database request uses the signed-in user's own token, so the row-level security rules in supabase.sql apply.
 // The connector never changes or deletes a row: it reads, and it adds new words and new notes.
+// (The call of the database function connector_travel is a POST request that only reads.)
 
 export const SLUG = "language-steps";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -21,6 +22,8 @@ export const TOOLS = [
     inputSchema: schema({ language }, ["language"]), annotations: { readOnlyHint: true } },
   { name: "list_words", description: "Words from the learner's progress. difficult: answered wrong at least once, most wrong first. due: review is due now. strong: long time between reviews. recent: changed most recently. added: in the learner's My words list, newest first.",
     inputSchema: schema({ language, filter: { type: "string", enum: ["difficult", "due", "strong", "recent", "added"] }, limit: limit(30, 200) }, ["language", "filter"]), annotations: { readOnlyHint: true } },
+  { name: "list_travel_phrases", description: "Travel phrases the learner practised on the start screen of the app. difficult: answered wrong at least once. due: review is due now. strong: long time between reviews. recent: answered most recently. A phrase that is not listed was not practised yet.",
+    inputSchema: schema({ language, filter: { type: "string", enum: ["difficult", "due", "strong", "recent"] }, limit: limit(30, 200) }, ["language", "filter"]), annotations: { readOnlyHint: true } },
   { name: "check_words", description: "For each given word, say whether the learner's progress already holds it, and how well it is known.",
     inputSchema: schema({ language, words: { type: "array", items: str("A word in characters.", 40), minItems: 1, maxItems: 100 } }, ["language", "words"]), annotations: { readOnlyHint: true } },
   { name: "add_words", description: "Add new words to My words in the Language Steps app. Use literal meanings and a short literal example sentence. A word that the progress already holds is left unchanged. The app shows added words after its next sync.",
@@ -80,6 +83,28 @@ const FILTERS = {
   recent: (rows) => rows.filter(x => time(x.r.updated_at) > time(ADDED_AT)).sort((a, b) => time(b.r.updated_at) - time(a.r.updated_at)),
   added: (rows) => rows.filter(x => x.r.saved).sort((a, b) => time(b.r.saved_at) - time(a.r.saved_at)),
 };
+/* ---------- Travel phrases ---------- */
+const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);
+/* The travel phrase progress of one language, or null when it cannot be read (the database function is missing). */
+async function travel(db, lang, now) {
+  let data;
+  try { data = await db.request("rpc/connector_travel", { method: "POST", body: "{}" }); } catch (e) { return null; }
+  const part = (data && data[lang]) || {};
+  const phrases = Object.entries(isObj(part.phr) ? part.phr : {}).filter(([, e]) => isObj(e))
+    .map(([phrase, e]) => ({ phrase, box: e.b || 0, wrong: e.lp || 0, due: (e.d || 0) <= now, answered: e.u || 0 }));
+  const t = part.today;
+  const today = isObj(t) && Array.isArray(t.ans) && Array.isArray(t.items) ? { date: t.d, items: t.items.length,
+    answered_correct: t.ans.filter(a => a === true).length, answered_wrong: t.ans.filter(a => a === false || a === null).length } : null;
+  return { phrases, today };
+}
+const PHRASES = {
+  difficult: x => x.filter(p => p.wrong > 0).sort((a, b) => b.wrong - a.wrong),
+  due: x => x.filter(p => p.due).sort((a, b) => b.wrong - a.wrong),
+  strong: x => x.filter(p => p.box >= INTERVAL_STRONG).sort((a, b) => b.box - a.box),
+  recent: x => x.slice().sort((a, b) => b.answered - a.answered),
+};
+const shown = ({ answered, ...p }) => answered ? { ...p, last_answered: new Date(answered).toISOString().slice(0, 10) } : p;
+
 const notes = (db, lang, n) => db.request(`coach_notes?select=kind,text,created_at&lang=eq.${lang}&order=created_at.desc&limit=${n}`);
 
 export async function callTool(name, args, db, now) {
@@ -87,12 +112,20 @@ export async function callTool(name, args, db, now) {
   const a = args || {}, lang = LANGS[pick(a.language, "language", Object.keys(LANGS))];
   const read = async () => (await words(db, lang)).map(r => ({ r, s: summary(r, now) }));
   if (name === "get_progress") {
-    const [rows, done, latest] = await Promise.all([read(), db.all(`activity?select=kind,key&lang=eq.${lang}&order=kind,key`), notes(db, lang, 5)]);
+    const [rows, done, latest, trip] = await Promise.all([read(), db.all(`activity?select=kind,key&lang=eq.${lang}&order=kind,key`), notes(db, lang, 5), travel(db, lang, now)]);
     const finished = {};
     done.forEach(d => { finished[d.kind] = (finished[d.kind] || 0) + 1; });
     return { language: a.language, words: rows.length, words_due_now: FILTERS.due(rows).length, words_strong: FILTERS.strong(rows).length,
       words_answered_wrong: FILTERS.difficult(rows).length, words_in_my_words: rows.filter(x => x.r.saved).length,
-      most_difficult: FILTERS.difficult(rows).slice(0, 15).map(x => x.s), finished_items: finished, newest_notes: latest };
+      most_difficult: FILTERS.difficult(rows).slice(0, 15).map(x => x.s), finished_items: finished, newest_notes: latest,
+      travel_phrases: trip ? { practised: trip.phrases.length, due_now: PHRASES.due(trip.phrases).length, strong: PHRASES.strong(trip.phrases).length,
+        answered_wrong: PHRASES.difficult(trip.phrases).length, most_difficult: PHRASES.difficult(trip.phrases).slice(0, 15).map(shown), todays_list: trip.today } : "could not be read" };
+  }
+  if (name === "list_travel_phrases") {
+    const trip = await travel(db, lang, now);
+    if (!trip) throw new Error("The travel phrase progress could not be read.");
+    const found = PHRASES[pick(a.filter, "filter", Object.keys(PHRASES))](trip.phrases);
+    return { total: found.length, phrases: found.slice(0, count(a.limit, 30, 200)).map(shown) };
   }
   if (name === "list_words") {
     const found = FILTERS[pick(a.filter, "filter", Object.keys(FILTERS))](await read());

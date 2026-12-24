@@ -159,5 +159,18 @@ create policy "no oauth read" on public.user_settings as restrictive for select 
 drop policy if exists "no oauth read" on public.user_lines;
 create policy "no oauth read" on public.user_lines as restrictive for select to authenticated using ((auth.jwt() ->> 'client_id') is null);
 
+--    Travel phrase progress is inside user_settings.data. This function gives only that part (phrase review timing and
+--    today's list) of the signed-in user's own row, so user_settings stays closed to an OAuth sign-in. It reads only.
+--    "security definer": it reads the row although "no oauth read" is on; the line "user_id = auth.uid()" limits it.
+create or replace function public.connector_travel() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'zh', jsonb_build_object('phr', data #> '{per,zh,phr}', 'today', data #> '{per,zh,today}'),
+    'ja', jsonb_build_object('phr', data #> '{per,ja,phr}', 'today', data #> '{per,ja,today}'))
+  from public.user_settings where user_id = auth.uid()
+$$;
+revoke all on function public.connector_travel() from public, anon;
+grant execute on function public.connector_travel() to authenticated;
+
 -- Remove the table from the first version of this app, if it exists.
 drop table if exists public.progress;
