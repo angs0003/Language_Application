@@ -29,9 +29,9 @@ timeout 420 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d 
 "$ADB" shell appwidget grantbind --package "$PKG" --user 0
 
 status=0
-"$ADB" shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee instrument.txt
+"$ADB" shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee instrument-run.txt
 # am instrument ends with code 0 also when a test fails, so read its report.
-grep -q "^OK (" instrument.txt || status=1
+grep -q "^OK (" instrument-run.txt || status=1
 
 mkdir -p screenshots
 "$ADB" exec-out run-as "$PKG" tar -C files -cf - screenshots | tar -xf - -C . || status=1
