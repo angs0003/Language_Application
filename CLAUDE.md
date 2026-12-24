@@ -42,7 +42,7 @@ Read this file first. Then read only what the task needs (each file is short):
 
 ## 3. Design rules (summary; full text in docs/design-rules.md)
 
-1. The app starts on “Today’s list” (no tab bar, no top bar; docs/features/today.md). Its menu opens the 4 tabs (Learn, Practise, Listen, Travel); no 5th tab. Tab screens: tab bar; language drop-down and profile button at the top.
+1. The app starts on “Today’s list” (docs/features/today.md). Its menu opens the 4 tabs (Learn, Practise, Listen, Travel); no 5th tab. Tab screens: tab bar; language drop-down and profile button at the top.
 2. One primary action per screen (the highlighted card on tab screens, the right-hand bottom button elsewhere). Back is the left-hand button (“Today’s list” has no Back).
 3. Lesson template: close button and progress bar, one content area, Back and Continue. Quiz feedback in the bottom panel (green correct, red incorrect).
 4. No emoji in the interface: line icons through `ico(name)`, status marks `STATUS.*`.
@@ -50,7 +50,7 @@ Read this file first. Then read only what the task needs (each file is short):
 6. Colour comes from the language (`body[data-lang]`): Japanese indigo, Chinese red. Tabs have no colours of their own. Fonts: Atkinson Hyperlegible; Noto Sans JP/SC for characters.
 7. Touch targets at least 44 px; body text 17 px.
 8. No timers, no auto-advance, no streak loss, no leaderboards, no flashing or animation.
-9. Literal feedback, "I do not know" on every question, Check answer before any result, Back to see earlier answers (“Today’s list”: one tap answers, no Check answer; answered items stay above).
+9. Literal feedback, "I do not know" on every question, Check answer before any result, Back to see earlier answers (“Today’s list”: one tap answers).
 10. Tapping a word opens a callout with its reading and meaning and reads it aloud; the star on the New word card saves it.
 11. Light and dark mode through the tokens. Use ’ and “ ” in visible text.
 
