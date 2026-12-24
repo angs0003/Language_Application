@@ -44,6 +44,7 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tools/upload-content.js` | Uploads content to the `content` table (`npm run upload`). Deletes rows that no longer exist. |
 | `tests/smoke.js` | Simulated-browser flow test without a database. |
 | `tests/sync.test.js` | Simulated-database test: sign-in screen, content from the database, two-device progress sync. |
+| `tests/sign-in.test.js` | Sign-in screen (failed link, two taps, email limits, no connection), start without a connection with a saved sign-in, first sync after such a start, addresses in sw.js. |
 | `tests/your-data.test.js` | Settings > Your data: content and name of the downloaded file, no sign-in data, nothing changed or sent, the line of text after the tap. |
 | `tests/features.test.js` | Player, My words (filters, search, 4 practice modes), Mistakes practice and video player (speed, section loop, synced subtitles). |
 | `tests/review-timing.test.js` | Lapse counting, shorter gap after 2 lapses, kSet early practice, gradeCard on saved words, normalize of `lp`, sync of `lapses` and `saved_lapses` (stateRows, mergeRemote, cmpW, two devices). |

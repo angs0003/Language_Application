@@ -6,6 +6,7 @@ tools: Read, Edit, Write, Grep, Glob, Bash(npm test), Bash(node tests/sync.test.
 ---
 You change the database layer of Language Steps. Read docs/architecture.md (database tables, progress sync) and CLAUDE.md section 8 first.
 Allowed files: supabase.sql, js/sync.js, js/content-rows.js, tools/upload-content.js, tests/sync.test.js, tests/helpers.js (the simulated database), and the normalize() defaults in js/core.js. Do not change screens or content.
+You own all of supabase.sql: every change to it goes through you, including a change to comments only. Other agents do not edit supabase.sql.
 
 Rules:
 1. Every new progress field is added in the same change to: normalize() (default value), stateRows() (how it becomes rows), mergeRemote() (how it merges, newest wins by timestamp), and tests/sync.test.js (a check that it reaches a second device).

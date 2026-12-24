@@ -19,8 +19,8 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/add-part ja 2 2` | Write Japanese Level 2, Part 2 (150 words, 10 grammar points, 15 chapters), reviewed and tested, not released |
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
-| `/release` | Security check, tests, commit to a branch, open a pull request (you merge; the Deploy workflow publishes) |
-| `/ship` | Draft pull request through pr-watcher (after screen-verifier for a screen change), CI result, merge after you say so, Deploy, docs, cleanup |
+| `/release` | Security check, tests, commit to a branch, open a pull request (you merge, or tell the main session to merge through `/ship` step 5; no agent merges; the Deploy workflow publishes) |
+| `/ship` | Tests and lint through test-runner, screen-verifier and a11y-checker for a screen change, security-reviewer for config.js, supabase.sql, js/sync.js, js/loader.js, sw.js or hooks, draft pull request through pr-watcher, CI result, merge after you say so, Deploy, docs, cleanup |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -48,14 +48,34 @@ Improvement commands:
 | `content-reviewer` | Reviews naturalness, register, consistency and level fit on a sample (opus) | nothing (read-only) |
 | `screen-verifier` | Screenshots on both phones in both languages, checked against the design rules | `tmp/shots/` only |
 | `ui-engineer` | Screens, components, styles; keeps the design rules | `js/`, `index.html` |
-| `test-runner` | Runs tests and explains failures | nothing |
-| `pr-watcher` | Pushes the branch, opens a draft pull request with `tools/gh.js`, reports the checks (haiku); never merges | `tmp/pr-body.md` only |
+| `test-runner` | Runs tests and lint, explains failures (lint warnings only as a count) | nothing |
+| `pr-watcher` | Pushes the branch, opens a pull request with `tools/gh.js` (draft, or ready when you ask for ready), reports the checks (haiku); never merges | `tmp/pr-body.md` only |
 | `coach` | Improves the team setup from evidence (retrospectives) | `CLAUDE.md`, `.claude/`, `docs/decisions/`, new test checks |
 | `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` | nothing (read-only) |
 | `video-curator` | Finds and checks YouTube videos against fixed rules and writes the entry text; the content-writer adds approved ones | nothing (read-only) |
 | `data-engineer` | Tables, security rules, progress sync, sync tests | `supabase.sql`, `js/sync.js`, `js/content-rows.js`, `tests/sync.test.js`, `normalize()` |
 
 Example: "Use the ui-engineer subagent to add a Hanzi section to the Practise tab, following the kanji section."
+
+## 3a. Who does each role
+
+| Role | Who |
+|---|---|
+| Plan | planner |
+| App code, UI | ui-engineer |
+| Database, sync, supabase.sql (comments included) | data-engineer |
+| Content | content-writer, content-checker, content-reviewer |
+| Videos | video-curator |
+| Tests, QA, lint | test-runner |
+| Screenshots | screen-verifier |
+| Accessibility | a11y-checker (in /ship for screen changes) |
+| Security | security-reviewer (in /release, and in /ship for config.js, supabase.sql, js/sync.js, js/loader.js, sw.js, hooks) |
+| Dependencies | dep-scanner reports; ui-engineer edits package.json after the report and the owner's approval |
+| Research | researcher |
+| Team setup | coach |
+| Open pull request, watch checks | pr-watcher (draft, or ready when the owner asks) |
+| Merge | main session through /ship step 5, only after the owner's own message; no agent merges |
+| Docs | docs-keeper (shared docs), the implementer (its own docs/features file) |
 
 ## 4. Hooks (run automatically)
 
@@ -102,7 +122,7 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 1. Claude Code works on a branch and opens a pull request (`/release`).
 2. GitHub runs the `test` check on the pull request.
-3. You read the pull request and merge it when `test` is green. This is the only manual step.
+3. You read the pull request. When `test` is green, you merge it, or tell the main session to merge it (`/ship` step 5); no agent merges. This is your only step.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,
