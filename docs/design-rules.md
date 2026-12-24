@@ -10,6 +10,7 @@ Moved from CLAUDE.md section 3. The approved design is on the owner's design can
    On all other screens it is the right-hand button of the bottom bar. Back is the left-hand button.
 3. **Lesson template:** close button and progress bar at the top, one content area, Back and Continue at the bottom.
    Quiz feedback appears in the bottom panel (`#fbp`), green for correct and red for incorrect.
+   While the exit panel is open, the bottom bar shows Stay and Exit now.
 4. **No emoji in the interface.** Use the line icons in `ICONS` (js/ui.js) through `ico(name)`, and the status marks
    `STATUS.ok / half / todo / no`. No emoji appears in `js/*.js` or index.html outside comments (tests/no-emoji.test.js fails otherwise).
    `deEmoji()` stays only as a safety net; do not rely on it for new code. `PLAY` is `ico("speaker",20)` (js/ui.js). Tuple slots that once held an emoji
