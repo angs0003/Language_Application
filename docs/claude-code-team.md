@@ -20,7 +20,7 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
 | `/release` | Security check, tests, commit to a branch, open a pull request (you merge; the Deploy workflow publishes) |
-| `/ship` | Draft pull request through pr-watcher (after screen-verifier for a screen change), CI result, merge after you say so, Deploy, docs, cleanup |
+| `/ship` | Runs by itself after a build: docs, screen check, code and security review, fixes, draft pull request, CI. Then merge after you say so, Deploy, cleanup |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -51,7 +51,7 @@ Improvement commands:
 | `test-runner` | Runs tests and explains failures | nothing |
 | `pr-watcher` | Pushes the branch, opens a draft pull request with `tools/gh.js`, reports the checks (haiku); never merges | `tmp/pr-body.md` only |
 | `coach` | Improves the team setup from evidence (retrospectives) | `CLAUDE.md`, `.claude/`, `docs/decisions/`, new test checks |
-| `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` | nothing (read-only) |
+| `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` and `/ship` | nothing (read-only) |
 | `video-curator` | Finds and checks YouTube videos against fixed rules and writes the entry text; the content-writer adds approved ones | nothing (read-only) |
 | `data-engineer` | Tables, security rules, progress sync, sync tests | `supabase.sql`, `js/sync.js`, `js/content-rows.js`, `tests/sync.test.js`, `normalize()` |
 
@@ -96,9 +96,10 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 ## 8. How a change goes live
 
-1. Claude Code works on a branch and opens a pull request (`/release`).
+1. You approve the plan. Claude Code builds it on a branch, the team reviews it, Claude Code fixes the findings and opens a draft pull request (`/ship`, steps 1 to 4). You do nothing in this part.
 2. GitHub runs the `test` check on the pull request.
-3. You read the pull request and merge it when `test` is green. This is the only manual step.
+3. You get one short report. Say “merge” in the chat (or merge on GitHub) when `test` is green. After the plan, this is the only manual step.
+   The **Review** workflow on GitHub skips draft pull requests; the reviews of step 1 have already run.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,

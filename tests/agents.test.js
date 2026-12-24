@@ -37,4 +37,6 @@ check(!unlisted.length, "docs/features/README.md lists every feature file " + un
 const shipTxt = fs.readFileSync(path.join(root, ".claude/commands/ship.md"), "utf8"), plannerTxt = fs.readFileSync(path.join(root, ".claude/agents/planner.md"), "utf8");
 check(plannerTxt.includes("**Files leased:**"), "planner.md asks for a Files leased list");
 check(/screen-verifier/.test(shipTxt) && /pr-watcher/.test(shipTxt), "ship.md uses screen-verifier and pr-watcher");
+check(["security-reviewer", "content-reviewer", "docs-keeper", "code reviewer"].every(x => shipTxt.includes(x)) && /STOP until the owner says to merge/.test(shipTxt), "ship.md runs the reviews before the pull request and stops before the merge");
+check(claude.includes(".claude/commands/ship.md"), "CLAUDE.md starts ship.md after a build");
 process.exit(bad ? 1 : 0);

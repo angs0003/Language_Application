@@ -84,13 +84,16 @@ The steps for a part of 150 words (themes, grammar points, chapters, kanji, word
 5. Tell the owner what changed, in numbered points, with the pull request link. The owner merges after the `test` check is green.
 6. For a UI change: run the `screen-verifier` subagent (screenshots in both languages at both phone sizes), and test every screen where the feature appears. A new screen is added to the area file `tests/phone/screens/<area>.js`. For a short run use `npm run test:phone:area -- <area>`; the full `npm run test:phone` stays required before a commit.
 
+7. Points 1 to 6 run without a question to the owner. After the owner approves a plan (or asks for a small fix), the main session builds it, then reads `.claude/commands/ship.md` and follows
+   steps 1 to 4: checks, docs, reviews by the team, fixes, draft pull request, green `test` check, one short report. The owner's only step after the plan is the merge.
+
 ## 9. Team setup in .claude/
 
 Commands (`.claude/commands/`): `/add-part`, `/check-content`, `/design-check`, `/release`, `/add-video`, `/curate-videos`,
-`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, CI, merge after the owner says so, cleanup),
+`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (reviews by the team, pull request, CI, merge after the owner says so, cleanup),
 `/shot` (screenshots of any screen at the phone sizes).
 Subagents (`.claude/agents/`, 16, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
-`ui-engineer`, `test-runner`, `pr-watcher` (opens a draft pull request and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release`), `video-curator`
+`ui-engineer`, `test-runner`, `pr-watcher` (opens a draft pull request and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release` and `/ship`), `video-curator`
 (checks videos and writes the VIDS entry text; read-only, the content-writer adds approved entries), `data-engineer` (owns supabase.sql, js/sync.js, normalize() defaults and the sync tests).
 Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): the content validator runs after edits to a content part (`content/parts/*.js`) or `content/manifest.js`.
 Safety rails (tested in `tests/hooks.test.js`): `guard-release.js` blocks a push to `main` or `master` (also by refspec, behind git options such as `git -C`, inside `bash -c`, `sh -c`, `eval` or `$(...)`,
