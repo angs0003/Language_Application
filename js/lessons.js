@@ -584,7 +584,7 @@ function dataDownload(){
   render();
 }
 function dataCard(){
-  return uiCard(`<h2>Your data</h2><p class="small muted">Makes one file with your progress in Japanese and Chinese, your settings, your saved words and your episode lines. The file is made on this device and is not sent anywhere.</p>${view.dataMsg?`<p class="small" role="status"><strong>${esc(view.dataMsg)}</strong></p>`:""}${uiBtn("Download my data",dataDownload,"sec")}`);
+  return uiCard(`<h2>Your data</h2><p class="small muted">Makes one file with your progress in Japanese and Chinese, your settings, your saved words and your episode lines. The file is made on this device. The app does not send it anywhere.</p>${view.dataMsg?`<p class="small" role="status"><strong>${esc(view.dataMsg)}</strong></p>`:""}${uiBtn("Download my data",dataDownload,"sec")}`);
 }
 function screenSettings(){
   const st=S.settings,m=speakMode();
