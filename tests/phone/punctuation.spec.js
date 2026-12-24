@@ -30,9 +30,8 @@ const addMeasure = (page, width) => page.evaluate(vw => {
     }
     return tops.length;
   };
-  /* sentencesOnly: the theme page is wider than the screen on some themes because of its word list (not a sentence), so only its sentences are measured. */
-  p.measure = (where, sentencesOnly) => {
-    const wide = sentencesOnly ? 0 : document.documentElement.scrollWidth - vw;
+  p.measure = where => {
+    const wide = document.documentElement.scrollWidth - vw;
     if (wide > 1) p.bad.push(`${where}: sideways scrolling by ${wide} px`);
     document.querySelectorAll("#main .gl").forEach(gl => {
       const tks = [...gl.querySelectorAll(".tk")].filter(e => e.getClientRects().length);
@@ -125,7 +124,7 @@ const LINES = {
 const SCREENS = {
   "casual lesson": "for(let i=0;i<casualList(S.lang).length;i++){openCasual(i);await 0;punct.measure('casual lesson '+i);}",
   "travel situation": "for(let i=0;i<TRIP[S.lang].length;i++){openTrip(i);for(const tt of ['hear','say']){view.tt=tt;render();await 0;punct.measure('situation '+i+' '+tt);}}",
-  "theme page and short conversation": "for(let i=0;i<themes(S.lang).length;i++){openTheme(i);document.querySelectorAll('#main details[data-k=conv],#main details[data-k=phr]').forEach(d=>d.open=true);await 0;punct.measure('theme '+i,true);}",
+  "theme page and short conversation": "for(let i=0;i<themes(S.lang).length;i++){openTheme(i);document.querySelectorAll('#main details[data-k=conv],#main details[data-k=phr]').forEach(d=>d.open=true);await 0;punct.measure('theme '+i);}",
   "story reader": "for(let i=0;chapter(S.lang,i);i++){openChapter(i);view.shown=chapter(S.lang,i).lines.length;render();await 0;punct.measure('chapter '+i);}",
   "story player": "for(let i=0;chapter(S.lang,i);i++){openPlayer('story',i);for(let k=0;k<view.lines.length;k++){view.idx=k;render();await 0;punct.measure('player '+i+' line '+k);}}",
   "today list": "{view={s:'today'};render();for(let k=0;k<80;k++){const s=tdState(S.lang);if(s.done){if(!tdCanMore(S.lang))break;tdMore(S.lang);render();continue;}const it=tdItems(S.lang)[s.next];tdAnswer(S.lang,s.next,it.type==='learn'?'seen':true);render();await 0;punct.measure('today item '+k);}}"
