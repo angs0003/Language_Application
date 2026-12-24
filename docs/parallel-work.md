@@ -6,7 +6,7 @@ How several agents change the app at the same time without breaking each other. 
 
 1. **Shared global scope.** The app files share one scope (`APP_FILES` in js/loader.js). Two branches can add the same top-level name in different files; each passes alone and `main` breaks after both merge. `tests/globals.test.js` fails on a duplicate top-level name in `js/*.js`, `config.js` or `content/parts/*.js`.
 2. **Content parts.** The content is split into parts (`content/parts/*.js`, order in `content/manifest.js`). Two writers conflict only when they edit the same part, the manifest or `parts/meta.js` (`PARTS`). Writers produce JSON patches (`tmp/patches/<lang>-<slice>.json`); one serial step applies them (as `tools/add-word-breaks.js` and `tools/add-accent.js` do).
-3. **Hot files:** `js/lessons.js`, `js/ui.js`, `js/sections.js`, `index.html`, `tests/phone/screens.js` (the registry; the area files are separate), `tests/phone/touch-baseline.json`, `tests/helpers.js`. Only one task at a time may lease each of them.
+3. **Hot files:** `js/lessons.js`, `js/ui.js`, `js/sections.js`, `index.html`, `tests/phone/screens.js` (the registry; the area files are separate), `tests/phone/touch-baseline.json`, `tests/helpers.js`. Only one task at a time may lease each of them. `package.json` and `package-lock.json` are leased files too: only one agent at a time edits them (ui-engineer, after a dep-scanner report and the owner's approval).
 4. **The merge itself.** After each merge every other open branch must merge `main` and run the tests again.
 
 ## Rules
