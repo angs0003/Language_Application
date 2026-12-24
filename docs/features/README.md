@@ -27,7 +27,7 @@ One file per feature (moved from CLAUDE.md section 5). Read only the file of the
 - [Lesson check-ins](lesson-checkins.md): New words step of a lesson: groups of at most 3 words, each followed by a check of one question per word (recall, listen, meaning), with one earlier-word question from the second check on. Practice only.
 - [Review timing](review-timing.md): boxes, lapses, shorter gaps for hard words, early practice rule.
 - [Answer options](answer-options.md): wrong options never share a meaning with the right one; Japanese words are spoken from kana (`sayWord`, `sayText`); typing accepts z/j for dz/dj.
-- [Word card](word-card.md): note for readings that belong to the whole word (`WHOLE_READING`), and the no-break group of the last word and the full stop in sentences (`glossHTML` `grp`).
+- [Word card](word-card.md): note for readings that belong to the whole word (`WHOLE_READING`), and punctuation groups in sentences (`glossHTML`): closing punctuation stays with the word before it, opening punctuation with the word after it.
 - [Episode lines](episode-lines.md): Listen tab (Japanese): capture a line from an episode, then 5-line sessions (hear, say, see) with review; synced with the private `user_lines` table, processed on renhome.
 - [Your data](your-data.md): Settings card with “Download my data”: one JSON file with all progress, made on the device.
 - [Claude connector](claude-connector.md): Claude reads progress, adds words to My words and saves practice notes.

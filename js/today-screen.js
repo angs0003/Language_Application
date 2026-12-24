@@ -51,7 +51,7 @@ const tdLang=(l,t,cls)=>`<span class="${cls||""}" lang="${L[l].hl}">${esc(t)}</s
 const tdRead=t=>S.settings.showReading&&t?`<p class="tdr">${esc(t)}</p>`:"";
 /* words: the words can be tapped (callout). Only for text that is not an open question. */
 function tdText(l,it,words){
-  if(words&&it.tokens)return `<div class="tdtx">${glossHTML(l,it.tokens,[],true,true)}</div>`;
+  if(words&&it.tokens)return `<div class="tdtx">${glossHTML(l,it.tokens,[],true)}</div>`;
   return `<p class="tdtx"><span lang="${L[l].hl}">${esc(it.text)}</span></p>`;
 }
 const tdReadingOf=(l,it)=>l==="ja"&&it.kana&&it.kana!==it.text?it.kana+" · "+it.reading:it.reading;
