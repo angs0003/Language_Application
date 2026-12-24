@@ -1,5 +1,5 @@
 /* Phone and tablet tests of the one-page start screen (js/today-screen.js): a phone, an 8.8 inch tablet upright and sideways.
-   The size of the Playwright project is replaced by these sizes, so the tests run once, in the first project.
+   The size of the Playwright project is replaced by these sizes.
    Checks: nothing cut off, no sideways scrolling, main buttons in the bottom 60% of the screen, touch targets, offline reload, speed. */
 const { test, expect } = require("@playwright/test");
 const http = require("http"), fs = require("fs"), path = require("path");
@@ -7,7 +7,6 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const SIZES = { "phone 393 x 659": { width: 393, height: 659 }, "tablet upright 800 x 1280": { width: 800, height: 1280 }, "tablet sideways 1280 x 800": { width: 1280, height: 800 }, "sideways phone 852 x 393": { width: 852, height: 393 } };
 const SLOW = process.env.CI ? 3 : 1.5; // shared test machines are slower than the phone limits: 1.5 s for the first screen, 100 ms for a tap
 
-test.beforeEach(({}, info) => { test.skip(info.project.name !== "iPhone 15 Pro" && info.project.name !== "iPhone 15 Pro (WebKit)", "the sizes are set in the test: one project is enough"); });
 
 async function open(page, lang) {
   const errors = [];
