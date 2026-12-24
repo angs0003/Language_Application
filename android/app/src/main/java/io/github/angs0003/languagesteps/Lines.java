@@ -20,7 +20,8 @@ final class Lines {
 
         // A line that Test has shown has a white border, so that it differs from the lines that are still to be said.
         v.setInt(R.id.row, "setBackgroundResource", deck.test() && !hidden ? R.drawable.row_open : R.drawable.row_background);
-        v.setViewVisibility(R.id.bottom, hidden ? View.GONE : View.VISIBLE);
+        // In two columns every line keeps the same height, so that lines cannot overlap.
+        v.setViewVisibility(R.id.bottom, !hidden ? View.VISIBLE : wide ? View.INVISIBLE : View.GONE);
         if (hidden) {
             v.setTextViewText(R.id.top, p.english);
         } else {

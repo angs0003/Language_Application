@@ -44,32 +44,21 @@ public class PhraseWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        for (int id : ids) update(context, manager, id);
+        for (int id : ids) update(context, manager, id, false);
         manager.notifyAppWidgetViewDataChanged(ids, R.id.lines);
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
-        update(context, manager, id);
+        update(context, manager, id, false);
     }
 
     /** toTop: the situation or language changed, so the list starts at its first line again. */
     static void updateAll(Context context, boolean toTop) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, PhraseWidget.class));
-        for (int id : ids) {
-            update(context, manager, id);
-            if (toTop) {
-                RemoteViews top = new RemoteViews(context.getPackageName(), layoutFor(context, manager.getAppWidgetOptions(id)));
-                top.setScrollPosition(R.id.lines, 0);
-                manager.partiallyUpdateAppWidget(id, top);
-            }
-        }
+        for (int id : ids) update(context, manager, id, toTop);
         manager.notifyAppWidgetViewDataChanged(ids, R.id.lines);
-    }
-
-    private static int layoutFor(Context context, Bundle options) {
-        return layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH));
     }
 
     static int layoutFor(int widthDp) {
@@ -77,23 +66,23 @@ public class PhraseWidget extends AppWidgetProvider {
     }
 
     /** Android 12 and later chooses by the real size. Earlier versions report one width for portrait and one for landscape. */
-    private static void update(Context context, AppWidgetManager manager, int id) {
+    private static void update(Context context, AppWidgetManager manager, int id, boolean toTop) {
         Deck deck = DeckStore.load(context);
         RemoteViews views;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views = new RemoteViews(Map.of(
-                    new SizeF(300, 180), views(context, deck, id, R.layout.widget),
-                    new SizeF(WIDE_DP, 180), views(context, deck, id, R.layout.widget_wide)));
+                    new SizeF(300, 180), views(context, deck, id, R.layout.widget, toTop),
+                    new SizeF(WIDE_DP, 180), views(context, deck, id, R.layout.widget_wide, toTop)));
         } else {
             Bundle options = manager.getAppWidgetOptions(id);
             views = new RemoteViews(
-                    views(context, deck, id, layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH))),
-                    views(context, deck, id, layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))));
+                    views(context, deck, id, layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)), toTop),
+                    views(context, deck, id, layoutFor(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)), toTop));
         }
         manager.updateAppWidget(id, views);
     }
 
-    static RemoteViews views(Context context, Deck deck, int id, int layout) {
+    static RemoteViews views(Context context, Deck deck, int id, int layout, boolean toTop) {
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
         boolean ja = "ja".equals(deck.lang());
         boolean wide = layout == R.layout.widget_wide;
@@ -112,6 +101,7 @@ public class PhraseWidget extends AppWidgetProvider {
         rows.setData(Uri.parse(rows.toUri(Intent.URI_INTENT_SCHEME)));
         v.setRemoteAdapter(R.id.lines, rows);
         v.setPendingIntentTemplate(R.id.lines, speak(context));
+        if (toTop) v.setScrollPosition(R.id.lines, 0);
 
         v.setOnClickPendingIntent(R.id.back, send(context, BACK));
         v.setOnClickPendingIntent(R.id.next, send(context, NEXT));

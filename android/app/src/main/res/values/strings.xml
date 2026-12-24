@@ -29,5 +29,5 @@
     <string name="no_voice_message">This phone has no %1$s voice that works without internet. Install the voice in the voice settings while you have internet.</string>
     <string name="install_voice">Open voice settings</string>
     <string name="no_voice_settings">Open the phone’s Settings and search for “Text-to-speech”.</string>
-    <string name="volume_zero">The media volume is 0. Turn the volume up, then tap Listen again.</string>
+    <string name="volume_zero">The media volume is 0. Turn the volume up, then tap the line again.</string>
 </resources>
