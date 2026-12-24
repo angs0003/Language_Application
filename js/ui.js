@@ -243,10 +243,14 @@ function render(){if(typeof closeCallout==="function")closeCallout();
     const left=r.exit?`<button class="ibtn" aria-label="Exit" data-a="${A(()=>{view.confirm=true;render();window.scrollTo(0,0);})}">${ico("x")}</button>`:`<button class="ibtn" aria-label="Back" data-a="${A(r.back&&r.back.fn&&!r.back.dis?r.back.fn:goHome)}">${ico("back")}</button>`;
     hd.innerHTML=`<div class="wrap hdrow sm">${left}<div class="hdmid">${r.title?`<span class="hdt2">${esc(r.title)}</span>`:""}<div id="prog" class="prog">${r.prog||""}</div></div></div>`;
   }
+  /* While the exit panel is open it shows only its text; its two actions are in the bottom bar (Stay left, Exit now right). */
+  const exit=r.exitFn||(()=>{if(view.s==="talk"||view.s==="trip"){view.mode="read";view.confirm=false;render();}else goHome();});
   let pre="";
-  if(view.confirm)pre=`<div class="confirm"><p><strong>Exit now?</strong> ${r.exitText?r.exitText:view.s==="review"?"Answers you already checked are saved. The rest of this session is not.":view.s==="lesson"&&!view.repeat?"Your place in this lesson is saved. You can continue it later from the Learn tab.":"Progress in this "+({place:"placement quiz",test:"test",story:"chapter",talk:"turn",trip:"practice"}[view.s]||"lesson")+" is not saved."}</p><div class="inline"><button class="btn pri" data-a="${A(r.exitFn||(()=>{if(view.s==="talk"||view.s==="trip"){view.mode="read";view.confirm=false;render();}else goHome();}))}">Exit now</button><button class="btn sec" data-a="${A(()=>{view.confirm=false;render();})}">Stay</button></div></div>`;
+  if(view.confirm)pre=`<div class="confirm"><p><strong>Exit now?</strong> ${r.exitText?r.exitText:view.s==="review"?"Answers you already checked are saved. The rest of this session is not.":view.s==="lesson"&&!view.repeat?"Your place in this lesson is saved. You can continue it later from the Learn tab.":"Progress in this "+({place:"placement quiz",test:"test",story:"chapter",talk:"turn",trip:"practice"}[view.s]||"lesson")+" is not saved."}</p></div>`;
   const main=document.getElementById("main");main.innerHTML=deEmoji(pre+r.main);
   hd.innerHTML=deEmoji(hd.innerHTML);
+  /* Typing sets the state of #nextbtn (js/lessons.js): the answer field is read-only while the right button is "Exit now". */
+  const tin=view.confirm&&main.querySelector("#tin");if(tin)tin.readOnly=true;
   document.getElementById("sheet").innerHTML=deEmoji(r.today?r.sheet:sheetHTML());
   const fbp=document.getElementById("fbp"),fb=main.querySelector(".fb");fbp.innerHTML="";document.body.classList.toggle("hasfb",!!fb);
   if(fb){fbp.appendChild(fb);}
@@ -261,8 +265,8 @@ function render(){if(typeof closeCallout==="function")closeCallout();
     document.getElementById("bbar").innerHTML="";
   }else{
     bw.hidden=false;tb.hidden=true;tb.innerHTML="";
-    const b=r.back||{label:"Back",dis:true},n=r.next||{label:"Continue",dis:true};
-    document.getElementById("bbar").innerHTML=deEmoji(`<button class="btn sec" ${b.dis||!b.fn?"disabled":""} data-a="${A(b.fn||(()=>{}))}">${esc(b.label)}</button><button id="nextbtn" class="btn pri${fb&&fb.classList.contains("ok")?" okbtn":""}" ${n.dis||!n.fn?"disabled":""} data-a="${A(n.fn||(()=>{}))}">${esc(n.label)}</button>`);
+    const b=view.confirm?{label:"Stay",fn:()=>{view.confirm=false;render();}}:r.back||{label:"Back",dis:true},n=view.confirm?{label:"Exit now",fn:exit}:r.next||{label:"Continue",dis:true};
+    document.getElementById("bbar").innerHTML=deEmoji(`<button class="btn sec" ${b.dis||!b.fn?"disabled":""} data-a="${A(b.fn||(()=>{}))}">${esc(b.label)}</button><button id="nextbtn" class="btn pri${!view.confirm&&fb&&fb.classList.contains("ok")?" okbtn":""}" ${n.dis||!n.fn?"disabled":""} data-a="${A(n.fn||(()=>{}))}">${esc(n.label)}</button>`);
   }
   document.body.classList.toggle("istab",!!r.tab);
   lastBack=back2list?openToday:r.back&&r.back.fn&&!r.back.dis?r.back.fn:null;/* System Back on a tab screen returns to the list of today */

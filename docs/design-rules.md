@@ -14,6 +14,7 @@ Moved from CLAUDE.md section 3. The approved design is on the owner's design can
    “Today’s list” has no Back button. It has at most one primary button: “Next” on a “learn” item, “Do 10 more” on the last card.
 3. **Lesson template:** close button and progress bar at the top, one content area, Back and Continue at the bottom.
    Quiz feedback appears in the bottom panel (`#fbp`), green for correct and red for incorrect.
+   While the exit panel is open, the bottom bar shows Stay and Exit now.
    “Today’s list” does not use this template and has no bottom panel: the result shows on the answered card.
 4. **No emoji in the interface.** Use the line icons in `ICONS` (js/ui.js) through `ico(name)`, and the status marks
    `STATUS.ok / half / todo / no`. No emoji appears in `js/*.js` or index.html outside comments (tests/no-emoji.test.js fails otherwise).
