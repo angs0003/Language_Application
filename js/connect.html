@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Language Steps: connect Claude</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--line:#c9ced6;--pri:#2b3a80;--on:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--ink:#eceef2;--line:#444a55;--pri:#aab6f5;--on:#14161a}}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+  main{max-width:520px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  h1{font-size:22px;margin:0 0 8px}
+  button{display:block;width:100%;min-height:48px;margin-top:12px;border-radius:12px;border:2px solid var(--pri);font:inherit;font-weight:700;cursor:pointer;background:transparent;color:var(--ink)}
+  button.pri{background:var(--pri);color:var(--on)}
+  button:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<main><div class="card" id="box"><h1>Connect Claude</h1><p>Loading.</p></div></main>
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js" integrity="sha384-AnCI38wV8hkSj/zxgOGEnguju+XVURiaGOU45+JaV3tlv/+WRp60wmeECvwdMBRW" crossorigin></script>
+<script src="connect.js"></script>
+</body>
+</html>

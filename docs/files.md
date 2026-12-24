@@ -17,6 +17,8 @@ Moved from CLAUDE.md section 4.
 | `js/listen.js` | Podcast, My words, text modes, Watch, player, video player. |
 | `js/kanji.js` | Kana and kanji lessons, kanji cards, furigana, TV list. |
 | `js/sync.js` | Database sync, and the Settings cards Account and Your data (`downloadData`). |
+| `js/connect.html`, `js/connect.js` | The page where the user allows a Claude account to use their progress (docs/features/claude-connector.md). Not part of the app start. |
+| `supabase/functions/language-steps/` | The Claude connector (Supabase Edge Function). Tests: `tests/connector.test.js`, `tests/connect-page.test.js`. |
 | `js/today.js` | Daily list: content of the list, answers, review timing of travel phrases. No screen code (docs/features/today.md). Optional in the loader. |
 | `js/today-screen.js` | The start screen “Today’s list” (`screenToday`) and its menu. Optional in the loader. |
 | `js/ui.js` | Icons, components, the 4 tab screens, sub-screens (`openSub`), recommendations, the `render()` shell and start-up. |
