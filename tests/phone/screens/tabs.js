@@ -4,5 +4,5 @@ module.exports = [
     { name: "Practise tab", covers: ["homePractise"], open: "setTab('practise')" },
     { name: "Listen tab", covers: ["homeListen"], open: "setTab('listen')" },
     { name: "Travel tab", covers: ["homeTravel"], open: "setTab('travel')" },
-    { name: "Settings", covers: ["screenSettings"], open: "view={s:'settings'};render()" },
+    { name: "Settings", covers: ["screenSettings"], open: "view={s:'settings'};render();dataDownload()" },
 ];

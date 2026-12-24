@@ -324,6 +324,17 @@ for (const lang of ["ja", "zh"]) {
     await page.goBack(); await expect.poll(() => page.url()).toBe("about:blank");
     expect(errors, "script errors").toEqual([]);
   });
+  test(`${lang} Settings: Download my data`, async ({ page }) => {
+    const errors = await openApp(page, lang);
+    await page.evaluate(() => { S.ja.saved = [{ w: "水", r: "mizu", m: "water" }]; view = { s: "settings" }; render(); });
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my data" }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^language-steps-data-\d{4}-\d\d-\d\d\.json$/);
+    const data = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
+    expect(data.progress).toEqual(await page.evaluate(() => JSON.parse(JSON.stringify(S))));
+    expect(data.progress.ja.saved[0].w).toBe("水");
+    await expect(page.getByRole("status")).toHaveText(`The file ${file.suggestedFilename()} was made.`);
+    expect(errors, "script errors").toEqual([]);
+  });
   test(`${lang} first lesson screen`, async ({ page }) => {
     const errors = await openApp(page, lang);
     await page.evaluate(l => { S[l].placed = true; save(); render(); }, lang);/* without a placement the first card opens the placement quiz, not a lesson */
