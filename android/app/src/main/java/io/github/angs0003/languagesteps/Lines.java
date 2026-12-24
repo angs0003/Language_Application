@@ -8,34 +8,52 @@ import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** Makes one row of the widget's list. */
+/** Makes the rows of the widget's list. */
 final class Lines {
     private Lines() { }
 
+    /** A wide widget shows two lines in each row of the list. */
+    static int rows(Deck deck, boolean wide) {
+        int lines = deck.lines().size();
+        return wide ? (lines + 1) / 2 : lines;
+    }
+
     static RemoteViews row(Context context, Deck deck, int position, boolean wide) {
-        RemoteViews v = new RemoteViews(context.getPackageName(), wide ? R.layout.row_wide : R.layout.row);
-        Phrase p = deck.lines().get(position);
-        boolean hidden = deck.test() && !deck.isOpened(position);
+        if (!wide) {
+            RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.row);
+            fill(context, v, deck, position, R.id.row, R.id.top, R.id.bottom);
+            return v;
+        }
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.row_wide);
+        int first = position * 2;
+        fill(context, v, deck, first, R.id.row, R.id.top, R.id.bottom);
+        boolean second = first + 1 < deck.lines().size();
+        v.setViewVisibility(R.id.cell2, second ? View.VISIBLE : View.INVISIBLE);
+        if (second) fill(context, v, deck, first + 1, R.id.cell2, R.id.top2, R.id.bottom2);
+        return v;
+    }
+
+    private static void fill(Context context, RemoteViews v, Deck deck, int line, int cell, int top, int bottom) {
+        Phrase p = deck.lines().get(line);
+        boolean hidden = deck.test() && !deck.isOpened(line);
         int accent = context.getColor("ja".equals(deck.lang()) ? R.color.ja : R.color.zh);
 
         // A line that Test has shown has a white border, so that it differs from the lines that are still to be said.
-        v.setInt(R.id.row, "setBackgroundResource", deck.test() && !hidden ? R.drawable.row_open : R.drawable.row_background);
-        // In two columns every line keeps the same height, so that lines cannot overlap.
-        v.setViewVisibility(R.id.bottom, !hidden ? View.VISIBLE : wide ? View.INVISIBLE : View.GONE);
+        v.setInt(cell, "setBackgroundResource", deck.test() && !hidden ? R.drawable.row_open : R.drawable.row_background);
+        v.setViewVisibility(bottom, hidden ? View.GONE : View.VISIBLE);
         if (hidden) {
-            v.setTextViewText(R.id.top, p.english);
+            v.setTextViewText(top, p.english);
         } else {
-            v.setTextViewText(R.id.top, p.text);
+            v.setTextViewText(top, p.text);
             String mark = p.hear ? context.getString(R.string.they_say) + " " : "";
-            SpannableString line = new SpannableString(mark + p.reading + "  " + p.english);
-            line.setSpan(new ForegroundColorSpan(accent), 0, mark.length() + p.reading.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            v.setTextViewText(R.id.bottom, line);
+            SpannableString second = new SpannableString(mark + p.reading + "  " + p.english);
+            second.setSpan(new ForegroundColorSpan(accent), 0, mark.length() + p.reading.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            v.setTextViewText(bottom, second);
         }
         // Completes the list's PendingIntent: the tapped line is heard, and in Test it is shown.
-        v.setOnClickFillInIntent(R.id.row, new Intent()
+        v.setOnClickFillInIntent(cell, new Intent()
                 .putExtra(SpeakActivity.TEXT, p.text)
                 .putExtra(SpeakActivity.LANG, deck.lang())
-                .putExtra(SpeakActivity.LINE, position));
-        return v;
+                .putExtra(SpeakActivity.LINE, line));
     }
 }

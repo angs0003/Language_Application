@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Two columns, for wide widgets (tablets). Only views that a RemoteViews may hold. The title, then the list, then the buttons near the thumb. -->
+<!-- For wide widgets (tablets): each row of the list holds two lines side by side. Only views that a RemoteViews may hold. The title, then the list, then the buttons near the thumb. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -27,7 +27,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:horizontalSpacing="6dp"
-        android:numColumns="2"
+        android:numColumns="1"
         android:stretchMode="columnWidth"
         android:verticalSpacing="3dp" />
 

@@ -27,7 +27,7 @@ public class LinesService extends RemoteViewsService {
         @Override public void onCreate() { onDataSetChanged(); }
         @Override public void onDataSetChanged() { deck = DeckStore.load(context); }
         @Override public void onDestroy() { }
-        @Override public int getCount() { return deck.lines().size(); }
+        @Override public int getCount() { return Lines.rows(deck, wide); }
         @Override public RemoteViews getViewAt(int position) {
             return position < getCount() ? Lines.row(context, deck, position, wide) : null;
         }

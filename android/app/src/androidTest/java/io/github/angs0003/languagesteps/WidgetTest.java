@@ -96,7 +96,7 @@ public class WidgetTest {
         until("the widget has its size and its rows", () -> {
             GridView list = widget.findViewById(R.id.lines);
             return list != null && widget.getWidth() == px(widthDp) && list.getChildCount() > 0
-                    && list.getNumColumns() == (widthDp >= PhraseWidget.WIDE_DP ? 2 : 1);
+                    && (list.getChildAt(0).findViewById(R.id.cell2) != null) == (widthDp >= PhraseWidget.WIDE_DP);
         });
     }
 
@@ -167,6 +167,28 @@ public class WidgetTest {
         tap(R.id.switch_language);
         until("Japanese", () -> text(R.id.title).startsWith("Japanese · Arrival"));
         tapRow(1);
+    }
+
+    @Test
+    public void aWideWidgetShowsTwoLinesInARowAndBothCanBeTapped() {
+        place(700, 420);
+        Deck deck = DeckStore.load(context);
+        assertEquals(deck.lines().get(0).text, row(0, R.id.top));
+        assertEquals(deck.lines().get(1).text, row(0, R.id.top2));
+        tap(R.id.test);
+        String english = deck.lines().get(1).english;
+        until("Test shows the English only", () -> english.equals(row(0, R.id.top2)));
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(SpeakActivity.class.getName(), null, false);
+        instrumentation.runOnMainSync(() -> {
+            GridView list = widget.findViewById(R.id.lines);
+            assertTrue(list.getChildAt(0).findViewById(R.id.cell2).performClick());
+        });
+        Activity speaker = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
+        assertNotNull("A tap on the second line did not start the speaker screen", speaker);
+        String chinese = deck.lines().get(1).text;
+        until("the second line is shown", () -> chinese.equals(row(0, R.id.top2)));
+        speaker.finish();
+        instrumentation.removeMonitor(monitor);
     }
 
     @Test
