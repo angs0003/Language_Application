@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Checks that the published app (GitHub Pages) serves the files of one commit: the cache version in sw.js, and index.html, config.js,
-   manifest.json, js/ and content/ byte for byte. It only reads. It does not sign in, so it does not test the database or the screens after sign-in.
+   manifest.json, js/ and content/ (all text files; the 2 icons are not compared). It only reads. It does not sign in, so it does not test the database or the screens after sign-in.
    Usage: node tools/check-live.js <commit>     exit 0: the live app is that commit; exit 1: a list of the differences.
    It uses curl (which follows the proxy settings of the computer) and git. */
 const { execFileSync } = require("child_process"), path = require("path");
@@ -29,7 +29,7 @@ function checkLive(sha, io) {
 if (require.main === module) {
   const sha = process.argv[2];
   if (!sha) { console.log("Usage: node tools/check-live.js <commit>"); process.exit(1); }
-  const full = git(["rev-parse", sha]).trim(), problems = checkLive(full);
+  const full = git(["rev-parse", "--verify", "--end-of-options", sha + "^{commit}"]).trim(), problems = checkLive(full);
   console.log(problems.length ? "Live app differs:\n- " + problems.join("\n- ") : "Live app serves commit " + full);
   process.exit(problems.length ? 1 : 0);
 }

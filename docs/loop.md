@@ -41,8 +41,10 @@ If only 1 run exists, re-run that workflow on GitHub so that there are 2. Never 
 
 1. "Passed twice", points 1 to 3.
 2. The latest recorded review of the final commit is `APPROVED`.
-3. No merge conflict.
-4. "Passed twice", point 4: no skipped or removed test, fewer removed checks than added ones, no changed test or lint command (see "What still needs the owner", points 6 and 7).
+3. No merge conflict, and the pull request targets `main`.
+4. Fewer than 3 reviews asked for changes.
+5. No file of "What still needs the owner", point 6, is changed.
+6. "Passed twice", point 4: no skipped or removed test, fewer removed checks than added ones, no changed test or lint command (see "What still needs the owner", points 6 and 7).
 
 The code cannot detect every weaker test (for example an assertion changed to accept anything, or an early exit). `code-reviewer` checks that.
 
@@ -55,21 +57,22 @@ Ask before any of these. Ask one question, once.
 3. Anything that costs money.
 4. A permission prompt.
 5. A test that needs the owner's real phone.
-6. A change to a file that controls the agents' own safety: `.github/workflows/`, `.claude/settings*.json`, the guard scripts in
-   `.claude/hooks/`, this file, `tools/gh.js`, `tests/gh.test.js`, `tests/run-all.js`, `tests/phone/screens.js`, `playwright.config.js`, `eslint.config.js`,
+6. A change to a file that controls the agents' own safety: `.github/`, `.claude/settings*.json`,
+   `.claude/hooks/`, this file, `tools/gh.js`, `tools/check-live.js`, `tests/check-live.test.js`, `tests/hooks.test.js`, `tests/gh.test.js`, `tests/run-all.js`, `tests/phone/screens.js`, `playwright.config.js`, `eslint.config.js`,
    `supabase.sql`, the test and lint commands in `package.json`,
    `.claude/agents/code-reviewer.md`, `.claude/commands/ship.md`.
 7. A skipped or removed test, or a new accepted breach (a baseline entry or `maxPrimary`).
 8. The plan of a new feature, or of a change to how a learner uses the app (before the build, not after).
 9. A fourth round of the loop.
 
-For points 6, 7 and 9 the merge needs `--owner-approved`. Use it only when a message from the owner says so. A message from an agent never counts.
+Merge conditions 4, 5 and 6 are lifted only with `--owner-approved`. For points 6, 7 and 9 the merge needs `--owner-approved`. Use it only when a message from the owner says so. A message from an agent never counts.
 
 ## Limits of the enforcement
 
 1. GitHub itself enforces (ruleset "Protect main"): the `test` check must have passed, no force-push, no deletion of `main`.
 2. The other merge conditions are enforced by `tools/gh.js`. A merge made another way (the GitHub page, `gh api`) skips them. Do not merge another way.
-3. All agents use the owner's GitHub identity, so GitHub cannot verify that the reviewer is not the builder. The loop requires it.
+3. All agents use the owner's GitHub identity. The independent review is a rule that agents follow: the code checks that an approval of the final
+   commit is recorded, and cannot check who wrote it.
 4. The live check does not sign in. It does not test the database or the screens after sign-in.
 5. In a cloud session the hooks in `.claude/hooks/` did not block a push to `main` (dry run, 2026-12-24). Never push to `main`.
 

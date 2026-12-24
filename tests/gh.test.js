@@ -119,6 +119,10 @@ const rejects = async (p, re) => { try { await p; return false; } catch (e) { re
   await gh.mergePr(fakeApi({}), 5, Object.assign({ yes: true }, fast), io5);
   check(order2.indexOf("live") < order2.indexOf("checkout"), "the live check runs before the cleanup");
 
+  for (const f of ["tools/check-live.js", ".claude/hooks/validate-content.js", ".github/CODEOWNERS"]) check(gh.ownerReasons([file(f, "+x")]).length === 1, "gate: needs the owner: " + f);
+  const one = fakeApi({ checks: [ok] }), io6 = mkIo(); let polls = 0; io6.sleep = async () => { polls++; };
+  check(await rejects(gh.mergePr(one, 5, { yes: true, pollMs: 1 }, io6), /Re-run the workflow/) && polls <= 4, "with only 1 run the merge stops early and says to re-run");
+
   // recording a review
   const sc3 = {};
   await gh.recordReview(fakeApi(sc3), 5, { sha: SHA, verdict: "approved", body: "No findings." });

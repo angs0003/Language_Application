@@ -69,8 +69,8 @@ async function statusPr(api, n) {
 }
 /* ---------- the merge gate (docs/loop.md) ---------- */
 // Files that only the owner may let through: the merge rule itself, the guards, the workflows, the test setup and the database definition.
-const OWNER_FILES = [/^\.github\/workflows\//, /^\.claude\/settings[^/]*\.json$/, /^\.claude\/hooks\/guard-/, /^\.claude\/agents\/code-reviewer\.md$/,
-  /^\.claude\/commands\/ship\.md$/, /^docs\/loop\.md$/, /^tools\/gh\.js$/, /^tests\/(gh\.test|run-all)\.js$/, /^playwright\.config\.js$/, /^eslint\.config\.[cm]?js$/, /^tests\/phone\/screens\.js$/, /^supabase\.sql$/];
+const OWNER_FILES = [/^\.github\//, /^\.claude\/settings[^/]*\.json$/, /^\.claude\/hooks\//, /^\.claude\/agents\/code-reviewer\.md$/,
+  /^\.claude\/commands\/ship\.md$/, /^docs\/loop\.md$/, /^tools\/(gh|check-live)\.js$/, /^tests\/(check-live|hooks)\.test\.js$/, /^tests\/(gh\.test|run-all)\.js$/, /^playwright\.config\.js$/, /^eslint\.config\.[cm]?js$/, /^tests\/phone\/screens\.js$/, /^supabase\.sql$/];
 const isTestFile = f => /^tests\//.test(f);
 const isRunName = f => /\.(test|spec)\.js$/.test(f); // tests/run-all.js and Playwright find tests by these endings
 const CHECK_CALL = /\b(check|expect|test|assert[.\w]*)\s*\(/;
@@ -110,7 +110,7 @@ async function gate(api, n, opts) {
   const failed = s.checks.filter(c => c.status === "completed" && !["success", "skipped", "cancelled", "neutral"].includes(c.conclusion)).length;
   if (s.checks.some(c => c.status !== "completed")) block.push("the checks are not green: a test run is still running");
   if (failed) block.push(`the checks are not green: ${failed} test run(s) failed on this commit. Fix the cause in a new commit`);
-  if (passed < 2) block.push(`the checks are not green: ${passed} of the 2 required test runs passed on commit ${s.sha.slice(0, 7)}`);
+  if (passed < 2) block.push(`the checks are not green: ${passed} of the 2 required test runs passed on commit ${s.sha.slice(0, 7)}${s.checks.length === 1 ? ". Re-run the workflow on GitHub to get the second run" : ""}`);
   if (s.mergeable === "dirty") block.push("merge conflict with main. Merge main into the branch and resolve it");
   const cmp = await api.call("GET", `/compare/main...${s.sha}`);
   if (cmp.behind_by !== 0) block.push(`the branch is ${cmp.behind_by} commit(s) behind main. Merge main into the branch so that the tests run on the final commit`);
@@ -144,7 +144,8 @@ async function mergePr(api, n, opts, io) {
   let s = await statusPr(api, n);
   if (s.merged || s.state !== "open") throw new Error(`#${n} is not open (${s.merged ? "already merged" : s.state}).`);
   if (s.base !== "main") throw new Error(`#${n} targets ${s.base}, not main.`);
-  for (let i = 0; (s.checks.length < 2 || s.checks.some(c => c.status !== "completed")) && i < o.tries; i++) { log("waiting for the checks..."); await io.sleep(o.pollMs); s = await statusPr(api, n); }
+  // both runs start together: when a run has finished and after 3 polls there is still only 1, waiting longer does not help
+  for (let i = 0; (s.checks.length < 2 || s.checks.some(c => c.status !== "completed")) && i < o.tries && !(i >= 3 && s.checks.length === 1 && s.checks[0].status === "completed"); i++) { log("waiting for the checks..."); await io.sleep(o.pollMs); s = await statusPr(api, n); }
   for (let i = 0; s.mergeable === "unknown" && i < 6; i++) { await io.sleep(Math.min(o.pollMs, 5000)); s = await statusPr(api, n); }
   const g = await gate(api, n, o);
   if (g.block.length) throw new Error(`#${n}: not merging.\n- ${g.block.join("\n- ")}`);
