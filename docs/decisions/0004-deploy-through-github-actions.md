@@ -12,6 +12,6 @@ release and a forgotten step left phones on old files.
 3. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are GitHub secrets, used only in the upload step.
 
 ## Consequence
-Nothing reaches the app without passing tests and the owner's merge. Nobody edits `CACHE` by hand.
+Nothing reaches the app without passing tests and a merge under docs/loop.md (decision 0010). Nobody edits `CACHE` by hand.
 If publishing fails after a successful upload, the database has newer content than the site until the workflow runs again.
 The service key exists in GitHub secrets as well as `.env`; branch protection limits who can change workflows on `main`.

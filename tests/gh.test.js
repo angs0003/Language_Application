@@ -137,6 +137,14 @@ const rejects = async (p, re) => { try { await p; return false; } catch (e) { re
   check((await gh.mergePr(one, 5, Object.assign({ yes: true }, fast), io6)).sha === "deadbeef00" && posted.join() === "/actions/runs/7/rerun", "with only 1 run the merge starts the second run once, then merges");
   check(await rejects(gh.mergePr(fakeApi({ checks: [ok] }), 5, Object.assign({ yes: true }, fast), mkIo()), /1 of the 2 required/), "when the second run cannot be started, nothing is merged");
 
+  const run2 = { checks: [ok] }, late = fakeApi(run2), plain2 = late.call; let tries = 0;
+  late.call = async (m, p, body) => {
+    if (m === "GET" && /actions\/runs/.test(p)) return { workflow_runs: [{ id: 7, name: "Tests" }, { name: "Deploy", status: "completed", conclusion: "success" }] };
+    if (m === "POST" && /rerun$/.test(p)) { if (++tries < 2) throw new Error("403"); run2.checks = [ok, ok]; return {}; }
+    return plain2(m, p, body);
+  };
+  check((await gh.mergePr(late, 5, Object.assign({ yes: true }, fast, { tries: 5 }), mkIo())).sha === "deadbeef00" && tries === 2, "a refused re-run is tried again");
+
   // recording a review
   const sc3 = {};
   await gh.recordReview(fakeApi(sc3), 5, { sha: SHA, verdict: "approved", body: "No findings." });

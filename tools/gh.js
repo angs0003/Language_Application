@@ -154,14 +154,14 @@ async function mergePr(api, n, opts, io) {
   if (s.merged || s.state !== "open") throw new Error(`#${n} is not open (${s.merged ? "already merged" : s.state}).`);
   if (s.base !== "main") throw new Error(`#${n} targets ${s.base}, not main.`);
   // a pull request starts one test run; "passed twice" needs a second, separate run of the same commit, so it is started here
-  let rerun = false;
+  let rerun = false, refused = 0;
   for (let i = 0; i < o.tries; i++) {
     const done = s.checks.length && s.checks.every(c => c.status === "completed");
     if (done && (s.checks.length >= 2 || s.checks[0].conclusion !== "success")) break;
+    // GitHub can refuse a re-run for some seconds after the check shows "completed", so a refusal is tried again
     if (done && !rerun) {
-      rerun = true;
-      try { await startSecondRun(api, s.sha); log("started the second test run"); }
-      catch (e) { log("could not start the second test run: " + firstLine(e)); break; }
+      try { await startSecondRun(api, s.sha); rerun = true; log("started the second test run"); }
+      catch (e) { log("could not start the second test run: " + firstLine(e)); if (++refused >= 3) break; }
     }
     log("waiting for the checks..."); await io.sleep(o.pollMs); s = await statusPr(api, n);
   }
