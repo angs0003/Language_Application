@@ -96,7 +96,7 @@ function tdFinish(l,items,s){
   return `<section class="card tdnow tdfin" aria-label="Current item"><div class="tdmid"><h2>${s?"Today’s list is finished":"There is nothing to practise now"}</h2>${asked.length?`<p>${right} of ${plural(asked.length,"answer")} correct.</p>`:""}<p class="small muted">Your progress is saved.</p></div>${more}${second}</section>`;
 }
 /* Tablets: the words of a phrase and the facts of its situation. Nothing here may give the answer of an open question:
-   the words are those of the last answered item, and a fact with Japanese or Chinese text or with a word of the right meaning is left out. */
+   words are shown only when no question is open, and a fact with Japanese or Chinese text or with a word of the right meaning is left out. */
 const TD_COMMON=new Set("this that with your have there please what will does here they them from when".split(" "));
 function tdSafe(line,it){
   if(/[\u3040-\u30ff\u3400-\u9fff]/.test(line))return false;
@@ -106,13 +106,14 @@ function tdSafe(line,it){
 /* shown: the answered items that may be on the screen. */
 function tdDetail(l,shown,cur){
   const open=cur&&cur.type!=="learn";
-  const src=cur&&!open?cur:shown.filter(x=>x.tokens&&(!cur||x.key!==cur.key)).pop();
+  /* While a question is open, no words of an earlier phrase are shown: the asked word can be one of them, or be inside one. */
+  const src=!cur?shown.filter(x=>x.tokens).pop():open?null:cur;
   let h="";
   if(src){
     const rows=src.tokens.filter(t=>!PUNCT.test(t[0])&&(t[1]||t[2])).map(t=>`<li><button class="tdw" data-a="${A(tdTap(()=>tdSpeak(typeof kanaOf==="function"?kanaOf(t[0],l):t[0],l)))}">${tdLang(l,t[0],"tdwt")}<span class="tdwm">${S.settings.showReading&&t[1]?`<span class="small muted">${esc(t[1])}</span><br>`:""}${esc(t[2])}</span>${ico("speaker",18)}</button></li>`).join("");
     h+=uiCard(`<h2>${src===cur?"Words of this phrase":"Words of your last answer"}</h2>${src===cur?"":`<p>${tdLang(l,src.text,"cjk2")}<br><span class="small muted">${esc(src.meaning)}</span></p>`}<ul class="tdwords">${rows}</ul>`);
   }
-  if(open)h+=uiCard(`<p class="small muted">The words of this item show here after your answer.</p>`);
+  if(open)h+=uiCard(`<p class="small muted">No words show here while a question is open.</p>`);
   const sit=cur&&cur.situation&&TRIP[l].find(x=>x.t===cur.situation);
   if(sit){
     const keep=a=>(a||[]).filter(x=>!open||tdSafe(x,cur)),list=(t,a)=>a.length?`<h2>${t}</h2><ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";

@@ -72,7 +72,7 @@ function mergeRemote(st,rw,ra,rs,rl,base){
   /* Returns a new state: settings from the newer side, each word from the newer side, activity as a union, episode lines by epMerge (only when rl is given). */
   const out=normalize(JSON.parse(JSON.stringify(st)));
   if(rl)epMerge(out,rl);
-  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);if(typeof normHome==="function")out.settings.home=normHome(out.settings.home);}
+  if(rs&&rs.data&&ms(rs.updated_at)>((base?base.at:st.updatedAt)||0)){const d=rs.data;takeSettings(out,d,base&&base.data);out.lastActive=Math.max(out.lastActive||0,d.lastActive||0);if(typeof normHome==="function")out.settings.home=normHome(out.settings.home);if(typeof normColours==="function")out.settings.colours=normColours(out.settings.colours);}
   if(rs&&rs.data)mergeToday(out,rs.data);
   (rw||[]).forEach(r=>{if(r.lang==="ja-kana"||r.lang==="ja-kanji"){const store=r.lang.slice(3),st=out.ja[store]||(out.ja[store]={}),e=st[r.word],ru=ms(r.updated_at);if(!e||ru>=(e.u||e.d||0))st[r.word]={b:r.box||0,d:ms(r.due),u:ru,lp:r.lapses||0};return;}const s=out[r.lang];if(!s)return;const e=s.srs[r.word],lu=e?(e.u||e.d||1):0,ru=ms(r.updated_at);
     const sv=(s.saved||[]).find(x=>x.w===r.word),su=sv?(sv.u||sv.t||1):0;

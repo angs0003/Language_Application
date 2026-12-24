@@ -229,6 +229,7 @@ function tdFail(e){console.error(e);tdBroken=true;noteText="Today’s list could
 function render(){if(typeof closeCallout==="function")closeCallout();
   acts={};A.n=0;
   document.body.dataset.lang=S.lang;document.body.dataset.sec=secOf();
+  if(window.lsColours)window.lsColours(S.settings.colours);/* absent with an older copy of index.html */
   let r;const v=view.s;
   const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings,eps:screenEpSession,epcap:screenEpCapture,eplist:screenEpList};
   if(v==="today"&&tdAvailable()){try{r=screenToday();}catch(e){tdFail(e);return;}}
