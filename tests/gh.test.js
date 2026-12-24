@@ -110,6 +110,13 @@ const rejects = async (p, re) => { try { await p; return false; } catch (e) { re
     check(gh.ownerReasons([f]).length >= 1, "gate: needs the owner: " + what);
   check(!gh.ownerReasons([file("tests/a.test.js", "-check(a === 1, \"x\");\n+check(a === 2, \"x\");"), file("package.json", '+    "shot": "x"')]).length, "gate: a changed expectation and another script do not need the owner");
 
+  const moved = (from, to) => file(to, "", { status: "renamed", previous_filename: from, changes: 0 });
+  for (const f of [moved("tests/a.test.js", "tests/old/a.test.js"), moved("tests/a.test.js", "tests/a.spec.js"), moved("tests/phone/phone.spec.js", "tests/phone.spec.js"),
+    file("tests/phone/screens/lessons.js", '-  { name: "Lesson: quiz", open: "x" },'), file("tests/smoke.js", '-  if (!x) failures.push("y");')])
+    check(gh.ownerReasons([f]).length === 1, "gate: needs the owner: " + (f.previous_filename || f.filename));
+  check(!gh.ownerReasons([file("tests/phone/screens/lessons.js", '+  { name: "New", open: "x" },'), file("tests/phone/screens/tabs.js", '-  { name: "A", open: "x" },\n+  { name: "A", open: "y" },'),
+    moved("tests/a.test.js", "tests/b.test.js"), moved("tests/phone/a.spec.js", "tests/phone/b.spec.js")]).length, "gate: a new or changed screen and a renamed test that still runs do not need the owner");
+
   // after the merge: a failing git step or live check does not hide the result
   const logs = [], broken = { git: a => { if (a[0] === "checkout" || a.includes("--delete")) throw new Error("refused"); return ""; }, sleep: async () => {}, log: t => logs.push(t), live: async () => { throw new Error("no network"); } };
   const r4 = await gh.mergePr(fakeApi({}), 5, Object.assign({ yes: true }, fast), broken);

@@ -72,8 +72,9 @@ async function statusPr(api, n) {
 const OWNER_FILES = [/^\.github\//, /^\.claude\/settings[^/]*\.json$/, /^\.claude\/hooks\//, /^\.claude\/agents\/code-reviewer\.md$/,
   /^\.claude\/commands\/ship\.md$/, /^docs\/loop\.md$/, /^tools\/(gh|check-live)\.js$/, /^tests\/(check-live|hooks)\.test\.js$/, /^tests\/(gh\.test|run-all)\.js$/, /^playwright\.config\.js$/, /^eslint\.config\.[cm]?js$/, /^tests\/phone\/screens\.js$/, /^supabase\.sql$/];
 const isTestFile = f => /^tests\//.test(f);
-const isRunName = f => /\.(test|spec)\.js$/.test(f); // tests/run-all.js and Playwright find tests by these endings
-const CHECK_CALL = /\b(check|expect|test|assert[.\w]*)\s*\(/;
+// which runner picks a file up: tests/run-all.js reads tests/*.test.js (no subfolders), Playwright reads tests/phone/
+const runnerOf = f => (/^tests\/[^/]+\.test\.js$/.test(f) ? "npm test" : /^tests\/phone\/.*\.(test|spec)\.js$/.test(f) ? "phone tests" : null);
+const CHECK_CALL = /\b(check|expect|test|assert[.\w]*|failures\.push)\s*\(/;
 /* Reasons why the changed files need the owner: protected files, and changes that make a test check less. */
 function ownerReasons(files) {
   const out = [];
@@ -81,13 +82,15 @@ function ownerReasons(files) {
     const name = f.filename, old = f.previous_filename || name;
     if (OWNER_FILES.some(re => re.test(name) || re.test(old))) out.push(`${name} is a file that needs the owner`);
     if (name === "package.json" && (f.patch === undefined || /^[+-]\s*"(test|test:phone|test:phone:area|lint)"\s*:/m.test(f.patch))) out.push("package.json changes a test or lint command");
-    if (isRunName(old) && !isRunName(name)) { out.push(`${old} is renamed so that it no longer runs`); continue; }
+    if (runnerOf(old) && runnerOf(old) !== runnerOf(name)) { out.push(`${old} is renamed so that it no longer runs`); continue; }
     if (!isTestFile(name) && !isTestFile(old)) continue;
     if (f.status === "removed" || (f.status === "renamed" && !isTestFile(name))) { out.push(`${old} is a test file that was removed`); continue; }
     if (f.patch === undefined && f.changes > 0) { out.push(`${name}: GitHub gives no text of the change, so skipped tests cannot be ruled out`); continue; }
     const lines = String(f.patch || "").split("\n"), added = lines.filter(l => l.startsWith("+")), gone = lines.filter(l => l.startsWith("-"));
     const count = list => list.filter(l => CHECK_CALL.test(l)).length;
     if (count(gone) > count(added)) out.push(`${name} removes more checks than it adds`);
+    const entries = list => list.filter(l => /\bname\s*:/.test(l)).length; // one entry of the screen registry = one screen that is tested
+    if (/^tests\/phone\/screens\//.test(old) && entries(gone) > entries(added)) out.push(`${name} removes more screens from the phone tests than it adds`);
     if (added.some(l => /\.(skip|only|fixme)\s*\(|\bmaxPrimary\s*:/.test(l))) out.push(`${name} adds a skipped test or a weaker limit`);
     if (/-baseline\.json$/.test(name) && added.some(l => /[\w"]/.test(l.slice(1)))) out.push(`${name} adds accepted breaches`);
   }
