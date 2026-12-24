@@ -19,11 +19,11 @@ A small separate Android app in `android/`. Its widget shows one travel phrase o
 4. Open Language Steps and tap “Add the widget to the home screen”.
 5. Turn on flight mode and tap both voice tests. Install a missing voice while online.
 
-An update is the same steps 1 to 3. Android accepts it because every release is signed with the same key.
+An update is the same steps 1 to 3 when the signing secrets are set. Without them, first remove the app (the widget starts again at the first phrase).
 
-## Signing key (once)
+## Signing key (once, optional)
 
-The workflow `.github/workflows/android.yml` publishes only when the repository has these two secrets (Settings, Secrets and variables, Actions):
+Updates install over the old app only when the repository has these two secrets (Settings, Secrets and variables, Actions). Without them, `.github/workflows/android.yml` signs each release with a key that exists for that build only.
 `ANDROID_KEYSTORE_BASE64` (a keystore with the key alias `widget`, as base64) and `ANDROID_KEYSTORE_PASSWORD` (its password, used for the keystore and the key).
 Keep a copy of both. Without the same key, an update is refused and the app must be removed and installed again.
 

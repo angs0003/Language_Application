@@ -6,7 +6,7 @@ In pull requests 95, 96 and 97 (2026-12-24) the main session edited the files, r
 ## Decision
 Pull request 103:
 1. CLAUDE.md section 13 "Who does the work": the main session coordinates (talks to the owner, calls the planner, assigns file leases, starts subagents, reads their reports). It edits a file itself only for a small fix (CLAUDE.md section 12, point 2: under 30 changed lines, one file, no behaviour change). Everything else goes to the agent named in the role table in docs/claude-code-team.md section 3a.
-2. The merge stays with the main session through /ship step 5, only after the owner's own message. No agent merges, because a subagent receives the owner's message only as a copy from the main session and cannot check it.
+2. The merge stays with the main session through /ship step 5, only after the owner's own message. (Replaced by decision 0011: no message of the owner is needed; only the main session merges.) No agent merges, because a subagent receives the owner's message only as a copy from the main session and cannot check it.
 3. If an agent reports that it is blocked, the main session tells the owner before doing the step itself.
 4. Gaps closed: test-runner runs npm run lint; pr-watcher opens a ready pull request only when the owner asks; ui-engineer may edit package.json and package-lock.json only after a dep-scanner report and the owner's approval; data-engineer owns all of supabase.sql, comments included; /ship runs a11y-checker for screen changes and security-reviewer for changes to config.js, supabase.sql, js/sync.js, js/loader.js, sw.js or .claude/hooks/.
 

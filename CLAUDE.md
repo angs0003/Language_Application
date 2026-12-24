@@ -15,8 +15,8 @@ learner who needs audio. The app must be **autism- and ADHD-friendly** (see sect
 
 ## 2. How to work with the owner
 
-1. **Agree the plan before building.** For anything bigger than a small fix, describe the
-   change (what, where, how it behaves) and wait for approval. This avoids rework.
+1. **Agree the plan before building** a new feature or a change to how a learner uses the app: describe
+   what, where and how it behaves, and wait for approval. Everything after that, the merge included, is done by agents (docs/loop.md).
 2. Communicate **literally and precisely**: no idioms, sarcasm, metaphors or implied meaning.
 3. **Lead with the answer.** Use numbered steps for processes and short sections for explanations.
 4. State **assumptions and next steps** explicitly. Use the same term for the same thing.
@@ -27,7 +27,7 @@ learner who needs audio. The app must be **autism- and ADHD-friendly** (see sect
 
 ## Where to read what
 
-Read this file first. Then read only what the task needs (each file is short):
+Read this file first. Then read only what the task needs:
 
 | Task | Read |
 |---|---|
@@ -36,6 +36,7 @@ Read this file first. Then read only what the task needs (each file is short):
 | Content (words, stories, grammar, videos, travel) | docs/content-format.md |
 | Which file does what, which test covers what | docs/files.md |
 | Research, plans, agent team | docs/research/, docs/claude-code-team.md, docs/decisions/ |
+| **How a change is planned, reviewed, merged** | **docs/loop.md**, docs/lessons.md, docs/personas.md |
 | Several agents or branches at once | docs/parallel-work.md (file leases, docs notes, tests by file, merge queue) |
 | Planned work | docs/roadmap.md |
 | Why the agent team looks as it does, and open points | docs/decisions/0006-agent-team-migration.md |
@@ -81,15 +82,20 @@ The steps for a part of 150 words (themes, grammar points, chapters, kanji, word
 3. New visible text is literal and uses the existing terms.
 4. Changes are committed to a branch (never to `main`) and a pull request to `main` is open. Never push to `main`.
    Do not change `CACHE` in `sw.js` and do not run `npm run upload`: the Deploy workflow does both after the merge.
-5. Tell the owner what changed, in numbered points, with the pull request link. After the `test` check is green, the owner merges, or tells the main session to merge (`/ship` step 5); no agent merges.
+5. **Agents review and merge; the owner does not** (docs/loop.md): `test` passes twice on the final commit and `code-reviewer` approves that commit, then the main
+   session runs `node tools/gh.js merge <n> --yes` (`/ship` step 6); no subagent merges. At most 3 review rounds. **Still the owner:** database, account, deleting data, costs, safety files.
+   Tell the owner the changes in numbered points, with the link.
 6. For a UI change: run the `screen-verifier` subagent (screenshots in both languages at both phone sizes), and test every screen where the feature appears. A new screen is added to the area file `tests/phone/screens/<area>.js`. Before each push, run the phone tests of the touched area: `npm run test:phone:area -- <area>`. Run the full `npm run test:phone` once, before the pull request is opened.
+7. Points 1 to 6 run without a question: after an approved plan (or a small fix) is built, the main session follows `.claude/commands/ship.md`.
+   In GitHub Actions: section 12.
 
 ## 9. Team setup in .claude/
 
 Commands (`.claude/commands/`): `/add-part`, `/check-content`, `/design-check`, `/release`, `/add-video`, `/curate-videos`, `/research`,
-`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, CI, merge after the owner says so, cleanup),
+`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, 2 test runs, review, merge, live check),
 `/shot` (screenshots of any screen at the phone sizes).
-Subagents (`.claude/agents/`, 16, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
+Subagents (`.claude/agents/`, 18, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`, `code-reviewer`, `ux-designer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
+`code-reviewer` (independent review; a merge condition), `ux-designer` (story and screen design),
 `ui-engineer`, `test-runner`, `pr-watcher` (opens a pull request (draft unless the owner asks for ready) and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release` and `/ship`), `video-curator`
 (checks videos and writes the VIDS entry text; read-only, the content-writer adds approved entries), `data-engineer` (owns supabase.sql, js/sync.js, normalize() defaults and the sync tests).
 Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): the content validator runs after edits to a content part (`content/parts/*.js`) or `content/manifest.js`.
@@ -103,8 +109,8 @@ tests, with evidence), `/maintain` and `/content-gaps` monthly (automatic, see s
 `/content-report` monthly on the owner's computer. Inputs: GitHub issues (label `content-error` for content problems),
 `docs/ux-notes.md`, `docs/decisions/`. Delivery (decision 0004): agents work on a branch and open a pull request;
 GitHub Actions runs `test` on the pull request; `main` accepts changes only through a pull request with a green `test` check;
-after the merge (by the owner, or by the main session through `/ship` step 5 when the owner says so; no agent merges), `deploy.yml` tests again, uploads content, sets `CACHE` and publishes to GitHub Pages.
-Guide for the owner: `docs/claude-code-team.md`. Keep these files consistent with docs/design-rules.md, docs/content-format.md and sections 8 and 12 when rules change.
+after the merge, `deploy.yml` tests again, uploads content, sets `CACHE` and publishes to GitHub Pages.
+Guide for the owner: `docs/claude-code-team.md`. Keep these consistent.
 
 ## 10. Roadmap
 
@@ -115,8 +121,7 @@ See docs/roadmap.md (content batches, feature batches, open content task, ideas 
 1. Audio uses the device's speech voices. Quality depends on the device.
 2. Speech recognition works in Chrome (Android and computers). On iPhone it depends on Safari settings.
 3. Vibration does not work on iPhone browsers.
-4. Content was written without a native-speaker review. In November 2026 agents audited it for naturalness and rewrote the lines that were too formal or
-   written-style; this is not a native review. Some written-style words remain in the word lists on purpose (changing a word list risks duplicate words and
+4. Content was written without a native-speaker review. In November 2026 agents rewrote lines that were too formal or written-style; this is not a native review. Some written-style words remain in the word lists on purpose (changing a word list risks duplicate words and
    lost review progress). If the owner reports an error, fix it in the content part and re-run the checks.
 5. `tools/check-chapters.js` reports "uses only 5 of the theme's 10 words" for Level 1 themes 1 to 8, because those themes have 5 words. Ignore that warning there.
 
@@ -129,7 +134,8 @@ The repository is public: every Actions log, comment and pull request is public.
    Claude subscription token (`CLAUDE_CODE_OAUTH_TOKEN`). These workflows never receive the Supabase secrets.
 2. **Plan first:** for anything that is not a small fix (under 30 changed lines, one file, no behaviour change), use the
    `planner` subagent, post the plan as a comment and stop. Build only after the owner comments `@claude approved`.
-3. **One issue, one branch, one pull request.** Branch names: `content/...`, `feature/...`, `fix/...`, `chore/...`.
+3. A `@claude` run on GitHub does not merge; a session finishes it (docs/loop.md).
+   **One issue, one branch, one pull request.** Branch names: `content/...`, `feature/...`, `fix/...`, `chore/...`.
    The pull request description lists the changes in numbered points and contains `Closes #N`.
 4. **Never:** push to `main`, run `npm run upload`, change `CACHE`, edit `.github/workflows/` or `.claude/settings.json`
    unless the issue names the file, read the database, or print environment variables.
@@ -140,4 +146,4 @@ The repository is public: every Actions log, comment and pull request is public.
 
 ## 13. Who does the work (table: docs/claude-code-team.md section 3a)
 
-The main session coordinates. It talks to the owner, calls the planner, assigns file leases, starts subagents, reads their reports, and merges only after the owner's own message (`/ship` step 5). It edits a file itself only for a small fix (section 12, point 2). Everything else goes to the agent named in the table: code to ui-engineer or data-engineer, content to content-writer, test runs and lint to test-runner, pull requests to pr-watcher, screenshots to screen-verifier, docs to docs-keeper. If an agent reports that it is blocked, tell the owner before doing the step yourself.
+The main session coordinates: it talks to the owner, calls the planner, assigns file leases, starts subagents, reads their reports, and merges when docs/loop.md allows it (`/ship` step 6). It edits a file itself only for a small fix (section 12, point 2). Everything else goes to the agent named in the table: code to ui-engineer or data-engineer, content to content-writer, test runs and lint to test-runner, pull requests to pr-watcher, screenshots to screen-verifier, docs to docs-keeper. If an agent reports that it is blocked, tell the owner before doing the step yourself.
