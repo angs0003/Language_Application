@@ -17,7 +17,7 @@ async function openApp(page, lang) {
 
 /* Adds window.rows: rows.measure(where) checks the screen that is shown now. */
 const addMeasure = (page, width) => page.evaluate(vw => {
-  const out = window.rows = { bad: [], texts: 0, plays: 0, tallest: 0, tallestAt: "" };
+  const out = window.rows = { bad: [], texts: 0, plays: 0, removes: 0, tallest: 0, tallestAt: "" };
   const lineCount = rects => {
     const tops = [];
     for (const r of rects) if (r.width > 0.5 && !tops.some(t => Math.abs(t - r.top) < r.height / 2)) tops.push(r.top);
@@ -63,14 +63,14 @@ const addMeasure = (page, width) => page.evaluate(vw => {
       }
       const height = li.getBoundingClientRect().height;
       if (height > out.tallest) { out.tallest = Math.round(height); out.tallestAt = where; }
-      const play = li.querySelector(":scope>.play");
-      if (play) {
-        out.plays++;
-        const b = play.getBoundingClientRect();
-        if (b.right > vw + 0.5 || b.left < 0) bad(`the play button is outside the screen (${Math.round(b.left)} to ${Math.round(b.right)} of ${vw} px)`);
-        if (b.width < 43.5 || b.height < 43.5) bad(`the play button is ${Math.round(b.width)} x ${Math.round(b.height)} px`);
-        for (const n of nodes(holder)) if (rangeOf(n, 0, n.length).some(r => r.right > b.left + 0.5)) bad(`“${n.data.trim()}” reaches the play button`);
-      }
+      /* The play button of a row, and on My words the play and Remove buttons inside .inline. */
+      li.querySelectorAll(":scope>.play, :scope>.inline>.play").forEach(button => {
+        const b = button.getBoundingClientRect(), name = button.textContent.trim() === "Remove" ? "Remove" : "play";
+        out[name === "play" ? "plays" : "removes"]++;
+        if (b.right > vw + 0.5 || b.left < 0) bad(`the ${name} button is outside the screen (${Math.round(b.left)} to ${Math.round(b.right)} of ${vw} px)`);
+        if (b.width < 43.5 || b.height < 43.5) bad(`the ${name} button is ${Math.round(b.width)} x ${Math.round(b.height)} px`);
+        for (const n of nodes(holder)) if (rangeOf(n, 0, n.length).some(r => r.right > b.left + 0.5)) bad(`“${n.data.trim()}” reaches the ${name} button`);
+      });
       nodes(holder).forEach(n => {
         for (const m of n.data.matchAll(/[A-Za-zÀ-ɏ’']+/g)) {
           const rects = rangeOf(n, m.index, m.index + m[0].length);
@@ -100,6 +100,8 @@ const addMeasure = (page, width) => page.evaluate(vw => {
 /* Each entry opens all pages of one screen and measures them (JavaScript run in the page). The theme pages come first: the lesson summary saves progress. */
 const SCREENS = {
   "Theme page": "for(let i=0;i<themes(S.lang).length;i++){if(!themes(S.lang)[i].words)continue;openTheme(i);await 0;rows.measure('theme '+(i+1));}",
+  /* No content has a word this long: it checks that a row can get narrower than its longest word. The content is put back afterwards. */
+  "Theme page, long unbroken word": "{const w=themes(S.lang)[0].words[0],old=[w.w,w.m],long='Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch';w.w=long;w.m=long;openTheme(0);await 0;rows.measure('theme 1 with a long word');if(document.querySelector('#main .rowbtn').textContent.split(long).length!==3)rows.bad.push('the long word is not on the page');[w.w,w.m]=old;}",
   "All themes": "{themes(S.lang).forEach(t=>(t.words||[]).slice(0,3).forEach(w=>{S[S.lang].srs[w.w]={b:1,d:Date.now()+1e9,u:Date.now()};}));openSub('themes');for(let lv=1;lv<=LEVELS[S.lang].length;lv++){view.lvl=lv;render();await 0;rows.measure('All themes, level '+lv);}}",
   "Grammar guide": "openSub('grammar');await 0;rows.measure('Grammar guide');",
   "My words": "{const all=themes(S.lang).flatMap(t=>t.words||[]).sort((a,b)=>b.m.length-a.m.length).slice(0,30);S[S.lang].saved=all.map((w,i)=>({w:w.w,r:w.r,m:w.m,s:'',src:i%2?'Theme 1':'Video: A very long video title about taking the night train from the city to the mountains, part two',b:0,d:0,t:Date.now(),u:Date.now(),tk:null}));openVocab();await 0;rows.measure('My words');const box=document.querySelector('#vsearch');box.value='e';box.dispatchEvent(new Event('input',{bubbles:true}));await 0;rows.measure('My words, search');}",
@@ -126,6 +128,7 @@ for (const lang of ["ja", "zh"]) for (const narrow of [false, true]) {
       expect.soft(r.bad, `${lang} ${name}, ${width} px: ${r.count} problem(s)`).toEqual([]);
     }
     expect(await page.evaluate(() => rows.plays), "play buttons measured").toBeGreaterThan(100);
+    expect(await page.evaluate(() => rows.removes), "Remove buttons of My words measured").toBeGreaterThan(0);
     expect(errors, "script errors").toEqual([]);
   });
 }
