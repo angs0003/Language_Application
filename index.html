@@ -430,6 +430,88 @@ main:has(.qarea){padding-bottom:96px}
 .bank .tile:disabled,.ansrow .tile:disabled{opacity:.7}
 .bank .tile.ghost{background:var(--fill);border-color:transparent;border-bottom-width:2px}
 .bubble.stack{flex-direction:column;align-items:flex-start;gap:6px}
+/* ===== Start screen: today’s list (js/today-screen.js). Compact: the current item is at the bottom, above the bar. ===== */
+#hd[hidden]{display:none}
+body.istd main{justify-content:flex-end;gap:8px;min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:8px 14px calc(88px + env(safe-area-inset-bottom,0px))}
+.td{display:flex;flex-direction:column;gap:8px}
+.td-list,.td-now{display:flex;flex-direction:column;gap:8px;min-width:0}
+.td-list:empty{display:none}
+.td-detail{display:none}
+.td p{margin:0;overflow-wrap:anywhere}
+.td .card{padding:12px 14px;gap:6px}
+.td .card.tddone{flex-direction:row;align-items:center;gap:10px}
+.tddt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tdtx{font-size:22px;line-height:1.35}
+.tddone .tdtx{font-size:20px}
+.tdtx .gl{margin:0;gap:2px 0}
+.td .tk:not(.pu){min-width:44px;min-height:44px;justify-content:center;padding:2px 1px}
+.tddone .tdtx .tx{font-size:20px}
+.tdr{font-size:15px;color:var(--muted)}
+.tdok{color:var(--ok);font-weight:700}
+.tdno{color:var(--bad);font-weight:700}
+.tdok .st,.tdno .st{width:18px;height:18px;vertical-align:-3px}
+.tdkind{font-size:15px;color:var(--muted)}
+.tdmid{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.tdnow .tdtx{font-size:26px}
+.tdnow .tdtx .gl{justify-content:center}
+.tdq{font-size:21px;font-weight:700;text-wrap:balance}
+.tdmean{font-size:19px;font-weight:700}
+.tdline{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.td .play.tdbig{width:72px;min-width:72px;height:72px;border-radius:36px}
+.tdnote{font-size:15px;color:var(--bad)}
+.td .btn{min-height:48px;font-size:17px;padding:4px 14px}
+.td .btn.pri{font-size:19px}
+.td .btn.link{min-height:44px;font-size:16px}
+.tdopts{gap:6px}
+.tdopt .cjk2{font-size:18px}
+.tdopt .tr2{font-size:13px}
+@media (max-height:720px){.tdnow .tdq{font-size:19px}.td .card.tdnow{padding:8px 10px;gap:4px}.td .opt.tdopt{padding:2px 8px;line-height:1.25}}
+.td .opt.tdopt{min-height:48px;text-align:center;padding:4px 10px;line-height:1.3;overflow-wrap:anywhere}
+.tdrow{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.td .tdrow .btn.sec{justify-content:center;align-items:center;flex-direction:row}
+.td .tdfin .btn.sec{justify-content:center;align-items:center}
+body.istd .bbar{padding:0 0 env(safe-area-inset-bottom,0px)}
+body.istd .bbar .wrap{display:block;padding:0}
+.tdbar .bar{height:4px;border-radius:0}
+.tdbarrow{display:flex;align-items:center;gap:10px;padding:8px 16px 12px}
+.tdcount{flex:1;font-weight:700;font-variant-numeric:tabular-nums}
+.tdbarrow .langb{justify-content:center}
+.tdsheet .list{display:flex;flex-direction:column}
+.tdsheet h2{font-size:19px;margin:0}
+.tdsheet .btn{margin-top:8px}
+.tdback{padding-bottom:4px}
+.tdback .btn.sec{min-height:48px;justify-content:center;align-items:center}
+body.tdret main{padding-bottom:168px}
+/* Tablets (8.8 inch and similar). Upright: the list and the details use the upper area, the current item stays low. */
+@media (min-width:700px) and (min-height:560px){
+  body.istd main{max-width:1320px;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:0}
+  body.istd .bbar .wrap{max-width:640px}
+  .td{display:grid;flex:1;min-height:0;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"list detail" "now now"}
+  .td-list,.td-detail{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+  .td-list:empty{display:flex}
+  .td-list{grid-area:list}
+  .td-detail{grid-area:detail}
+  .td-list>:first-child,.td-detail>:first-child{margin-top:auto}
+  .td-list>*,.td-detail>*{flex:none}
+  .td-now{grid-area:now;width:100%;max-width:600px;justify-self:center;min-height:0;max-height:calc(100dvh - 110px);overflow-y:auto}
+}
+/* Upright with nothing answered yet: the details use the whole upper area. */
+@media (min-width:700px) and (min-height:560px) and (orientation:portrait){
+  .td-list:empty{display:none}
+  .td-list:empty+.td-detail{grid-column:1/-1;width:100%;max-width:600px;justify-self:center}
+}
+/* Sideways: list, current item, details. */
+@media (min-width:900px) and (min-height:560px) and (orientation:landscape){
+  .td{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"list now detail"}
+  .td-now{align-self:end;max-height:100%}
+  body.istd .bbar .wrap{max-width:560px}
+}
+.td-detail h2{font-size:17px;margin:0}
+.td-detail ul{margin:0;padding-left:20px}
+.td-detail ul.tdwords{list-style:none;padding:0}
+.tdw{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:4px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.tdwt{font-size:22px;min-width:3em}
+.tdwm{flex:1;min-width:0}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>

@@ -19,6 +19,7 @@ const ICONS={
  book:'<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
  grammar:'<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/>', video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
  plus:'<path d="M12 5v14"/><path d="M5 12h14"/>', tv:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/>',
+ menu:'<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
  review:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>', chevd:'<path d="M6 9l6 6 6-6"/>',
 };
 function ico(n,size=22,extra=""){return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[n]||""}</svg>`;}
@@ -215,15 +216,27 @@ function recsHTML(l,ctx){
   const [first,...rest]=items;
   return uiCard(`${uiLabel("NEXT")}<span class="nxh">${esc(first.t)}</span>${uiBtn("Continue with this",first.fn)}${rest.length?`<div class="list" style="margin-top:4px">${rest.map(x=>uiRow(uiTileIcon("chev"),esc(x.t),"",x.fn)).join("")}</div>`:""}`,"hero");
 }
+/* ---------- Start screen: the list of today (js/today-screen.js) or the tabs ---------- */
+let tdBroken=false,tdFromTabs=false;/* tdFromTabs: the learner opened the tabs from the menu, so “home” is a tab screen until “Today’s list” */
+/* The typeof checks: the offline cache can hold an older core.js than ui.js. The tabs are shown then. */
+const tdAvailable=()=>!tdBroken&&typeof TD_DEFAULT==="string"&&typeof tdState==="function"&&typeof screenToday==="function";
+const tdWanted=()=>(window.LS_HOME||S.settings.home||(typeof TD_DEFAULT==="string"?TD_DEFAULT:"tabs"))==="list";/* window.LS_HOME is set by the tests */
+const listHome=()=>tdAvailable()&&tdWanted();
+function openToday(){tdFromTabs=false;libSec=null;noteText="";view={s:"today"};render();}
+function openFromMenu(k){tdFromTabs=true;noteText="";if(k==="settings"){tdFromTabs=false;view={s:"settings"};render();window.scrollTo(0,0);}else setTab(k);}
+function tdFail(e){console.error(e);tdBroken=true;noteText="Today’s list could not be shown. The tabs are shown instead.";view={s:"home"};render();window.scrollTo(0,0);}
 /* Shell */
 function render(){if(typeof closeCallout==="function")closeCallout();
   acts={};A.n=0;
   document.body.dataset.lang=S.lang;document.body.dataset.sec=secOf();
   let r;const v=view.s;
   const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings,eps:screenEpSession,epcap:screenEpCapture,eplist:screenEpList};
-  r=(map[v]||screenHome)();
+  if(v==="today"&&tdAvailable()){try{r=screenToday();}catch(e){tdFail(e);return;}}
+  else r=(map[v]||screenHome)();
   const hd=document.getElementById("hd");
-  if(r.tab){
+  hd.hidden=!!r.today;document.body.classList.toggle("istd",!!r.today);
+  if(r.today)hd.innerHTML="";
+  else if(r.tab){
     const lm=langMenuHTML();
     hd.innerHTML=`<div class="wrap hdrow"><h1 class="hdt">${esc(r.title)}</h1><span class="hdacts">${lm.btn}<button class="ibtn" aria-label="Profile and settings" data-a="${A(()=>{view={s:"settings"};render();window.scrollTo(0,0);})}">${ico("user")}</button></span></div>${lm.menu}<div id="prog" hidden></div>`;
   }else{
@@ -238,13 +251,17 @@ function render(){if(typeof closeCallout==="function")closeCallout();
   hd.innerHTML=deEmoji(hd.innerHTML);
   /* Typing sets the state of #nextbtn (js/lessons.js): the answer field is read-only while the right button is "Exit now". */
   const tin=view.confirm&&main.querySelector("#tin");if(tin)tin.readOnly=true;
-  document.getElementById("sheet").innerHTML=deEmoji(sheetHTML());
+  document.getElementById("sheet").innerHTML=deEmoji(r.today?r.sheet:sheetHTML());
   const fbp=document.getElementById("fbp"),fb=main.querySelector(".fb");fbp.innerHTML="";document.body.classList.toggle("hasfb",!!fb);
   if(fb){fbp.appendChild(fb);}
   const bw=document.getElementById("bbarw"),tb=document.getElementById("tabs");
-  if(r.tab){
+  const back2list=!!r.tab&&listHome();
+  document.body.classList.toggle("tdret",back2list);
+  if(r.today){
+    bw.hidden=false;tb.hidden=true;tb.innerHTML="";document.getElementById("bbar").innerHTML=r.bar;
+  }else if(r.tab){
     bw.hidden=true;tb.hidden=false;
-    tb.innerHTML=`<div class="wrap tabrow">${TABS.map(([k,ic,t])=>`<button class="tabb" aria-current="${k===r.tab?"page":"false"}" data-a="${A(()=>setTab(k))}"><span class="tabi">${ico(ic,22)}</span>${t}</button>`).join("")}</div>`;
+    tb.innerHTML=(back2list?`<div class="wrap tdback">${uiBtn("Today’s list",openToday,"sec")}</div>`:"")+`<div class="wrap tabrow">${TABS.map(([k,ic,t])=>`<button class="tabb" aria-current="${k===r.tab?"page":"false"}" data-a="${A(()=>setTab(k))}"><span class="tabi">${ico(ic,22)}</span>${t}</button>`).join("")}</div>`;
     document.getElementById("bbar").innerHTML="";
   }else{
     bw.hidden=false;tb.hidden=true;tb.innerHTML="";
@@ -252,11 +269,14 @@ function render(){if(typeof closeCallout==="function")closeCallout();
     document.getElementById("bbar").innerHTML=deEmoji(`<button class="btn sec" ${b.dis||!b.fn?"disabled":""} data-a="${A(b.fn||(()=>{}))}">${esc(b.label)}</button><button id="nextbtn" class="btn pri${!view.confirm&&fb&&fb.classList.contains("ok")?" okbtn":""}" ${n.dis||!n.fn?"disabled":""} data-a="${A(n.fn||(()=>{}))}">${esc(n.label)}</button>`);
   }
   document.body.classList.toggle("istab",!!r.tab);
-  lastBack=r.back&&r.back.fn&&!r.back.dis?r.back.fn:null;
-  syncHistory(!r.tab);
+  lastBack=back2list?openToday:r.back&&r.back.fn&&!r.back.dis?r.back.fn:null;/* System Back on a tab screen returns to the list of today */
+  syncHistory(r.today?!!view.tdMenu:!r.tab||back2list);
+  if(r.after)r.after();
   if(view.scrollEnd){view.scrollEnd=false;setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),0);}
 }
 
+if(listHome())view={s:"today"};
+else if(tdWanted()&&!tdAvailable())noteText="Today’s list could not be loaded. The tabs are shown instead.";
 render();
 dbInit();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});

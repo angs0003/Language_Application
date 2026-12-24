@@ -3,8 +3,9 @@ const fs = require("fs"), path = require("path");
 const jsdom = require("jsdom"), { JSDOM, VirtualConsole } = jsdom;
 const root = path.join(__dirname, "..");
 class FileLoader extends jsdom.ResourceLoader {
+  constructor(files) { super(); this.files = files || {}; }
   fetch(url, opts) {
-    if (url.startsWith("https://app.test/")) { const p = path.join(root, url.slice("https://app.test/".length).split("?")[0]); const pr = Promise.resolve(fs.readFileSync(p)); pr.abort = () => {}; return pr; }
+    if (url.startsWith("https://app.test/")) { const p = path.join(root, url.slice("https://app.test/".length).split("?")[0]); const change = this.files[path.relative(root, p)]; const pr = Promise.resolve(change ? Buffer.from(change(fs.readFileSync(p, "utf8"))) : fs.readFileSync(p)); pr.abort = () => {}; return pr; }
     return null;
   }
 }
@@ -38,15 +39,17 @@ function mockDB(store, user) {
     auth: { getSession: async () => ({ data: { session: user ? { user } : null } }), signInWithOtp: async () => ({ error: null }), signOut: async () => ({ error: null }) }
   };
 }
-/* Both optional: setup(window) runs before the app scripts (for example to add a fake SpeechRecognition or fill localStorage); url is the address of the page. */
-function makeDom({ db, failures, setup, url }) {
+/* Both optional: setup(window) runs before the app scripts (for example to add a fake SpeechRecognition or fill localStorage); url is the address of the page;
+   files changes the source of an app file, for example { "js/core.js": src => src.replace("a", "b") } (an older copy in the offline cache). */
+function makeDom({ db, failures, setup, url, files }) {
   let html = fs.readFileSync(path.join(root, "index.html"), "utf8")
     .replace(/<script src="config\.js"><\/script>/, "<script>window.LS_CONFIG=" + JSON.stringify(db ? { supabaseUrl: "https://db.test", supabaseAnonKey: "anon" } : {}) + ";</script>")
     .replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"[^>]*><\/script>/, "");
   const vc = new VirtualConsole(); vc.on("jsdomError", e => { failures.push("page error: " + e.message); });
-  const dom = new JSDOM(html, { url: url || "https://app.test/index.html", runScripts: "dangerously", resources: new FileLoader(), virtualConsole: vc, beforeParse(w) {
+  const dom = new JSDOM(html, { url: url || "https://app.test/index.html", runScripts: "dangerously", resources: new FileLoader(files), virtualConsole: vc, beforeParse(w) {
     w.scrollTo = () => {}; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
     w.speechSynthesis = { speak(u) { setTimeout(() => u.onend && u.onend(), 1); }, cancel() {}, getVoices() { return []; } };
+    w.LS_HOME = "tabs"; // the start screen is the tabs; a test of the list of today removes it in setup
     if (db) w.supabase = { createClient: () => db };
     if (setup) setup(w);
   } });
