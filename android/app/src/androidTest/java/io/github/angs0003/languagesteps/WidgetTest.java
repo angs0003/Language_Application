@@ -6,8 +6,10 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
-import android.appwidget.AppWidgetProviderInfo;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -18,6 +20,7 @@ import android.text.Layout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.GridView;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,13 +35,20 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
-/** Runs on an emulator. It draws the real widget inside the app, taps its real buttons and saves pictures of it. */
+/**
+ * Runs on an emulator. The app is its own home screen here: it places the real widget, so the system fills the list, and it taps the real buttons and rows.
+ * Before the run: adb shell appwidget grantbind --package io.github.angs0003.languagesteps
+ */
 @RunWith(AndroidJUnit4.class)
 public class WidgetTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private Context context;
     private Activity activity;
+    private AppWidgetHost host;
+    private AppWidgetHostView widget;
+    private FrameLayout frame;
 
     @Before
     public void start() {
@@ -49,6 +59,10 @@ public class WidgetTest {
 
     @After
     public void stop() {
+        if (host != null) instrumentation.runOnMainSync(() -> {
+            host.stopListening();
+            host.deleteHost();
+        });
         activity.finish();
     }
 
@@ -56,28 +70,166 @@ public class WidgetTest {
         return Math.round(dp * context.getResources().getDisplayMetrics().density);
     }
 
-    /** Draws the widget at a size in dp. Must run on the main thread. */
-    private View draw(Deck deck, int widthDp, int heightDp) {
-        FrameLayout parent = new FrameLayout(activity);
-        View v = PhraseWidget.views(context, deck, PhraseWidget.layoutFor(widthDp, heightDp)).apply(activity, parent);
-        parent.addView(v, new FrameLayout.LayoutParams(px(widthDp), px(heightDp)));
-        // Two passes: the automatic text size settles after the first one.
-        for (int i = 0; i < 2; i++) {
-            v.forceLayout();
-            parent.measure(View.MeasureSpec.makeMeasureSpec(px(widthDp), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(px(heightDp), View.MeasureSpec.EXACTLY));
-            parent.layout(0, 0, px(widthDp), px(heightDp));
-        }
-        return v;
+    /** Places the widget with a size in dp and waits for its rows. */
+    private void place(int widthDp, int heightDp) {
+        instrumentation.runOnMainSync(() -> {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            host = new AppWidgetHost(context, 1);
+            int id = host.allocateAppWidgetId();
+            assertTrue("The test may not place widgets", manager.bindAppWidgetIdIfAllowed(id, new ComponentName(context, PhraseWidget.class)));
+            host.startListening();
+            widget = host.createView(activity, id, manager.getAppWidgetInfo(id));
+            widget.setPadding(0, 0, 0, 0);
+            frame = new FrameLayout(activity);
+            frame.addView(widget, new FrameLayout.LayoutParams(px(widthDp), px(heightDp)));
+            activity.setContentView(frame);
+        });
+        resize(widthDp, heightDp);
     }
 
-    private void picture(String name, int widthDp, int heightDp) {
+    private void resize(int widthDp, int heightDp) {
         instrumentation.runOnMainSync(() -> {
-            View v = draw(DeckStore.load(context), widthDp, heightDp);
-            Bitmap bitmap = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+            widget.setLayoutParams(new FrameLayout.LayoutParams(px(widthDp), px(heightDp)));
+            widget.updateAppWidgetSize(null, widthDp, heightDp, widthDp, heightDp);
+            PhraseWidget.updateAll(context, false);
+        });
+        until("the widget has its size and its rows", () -> {
+            GridView list = widget.findViewById(R.id.lines);
+            return list != null && widget.getWidth() == px(widthDp) && list.getChildCount() > 0
+                    && (list.getChildAt(0).findViewById(R.id.cell2) != null) == (widthDp >= PhraseWidget.WIDE_DP);
+        });
+    }
+
+    private void until(String what, BooleanSupplier condition) {
+        long end = SystemClock.uptimeMillis() + 15_000;
+        boolean[] ok = {false};
+        while (!ok[0] && SystemClock.uptimeMillis() < end) {
+            SystemClock.sleep(100);
+            instrumentation.runOnMainSync(() -> ok[0] = condition.getAsBoolean());
+        }
+        assertTrue("Waited for: " + what, ok[0]);
+        SystemClock.sleep(300);
+    }
+
+    private String text(int id) {
+        TextView v = widget.findViewById(id);
+        return v == null ? "" : v.getText().toString();
+    }
+
+    private String row(int position, int id) {
+        GridView list = widget.findViewById(R.id.lines);
+        View row = list == null ? null : list.getChildAt(position);
+        return row == null ? "" : ((TextView) row.findViewById(id)).getText().toString();
+    }
+
+    private void tap(int id) {
+        instrumentation.runOnMainSync(() -> assertTrue(widget.findViewById(id).performClick()));
+    }
+
+    /** Taps a row and closes the speaker screen that opens. */
+    private void tapRow(int position) {
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(SpeakActivity.class.getName(), null, false);
+        instrumentation.runOnMainSync(() -> {
+            GridView list = widget.findViewById(R.id.lines);
+            // A home screen handles a tap on a row as a click on the list item.
+            View row = list.getChildAt(position);
+            assertTrue("The list did not take the tap", list.performItemClick(row, position, list.getItemIdAtPosition(position)));
+        });
+        Activity speaker = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
+        assertNotNull("A tap on a line did not start the speaker screen", speaker);
+        // Time for the speech engine to answer; a crash here fails the run.
+        SystemClock.sleep(3_000);
+        speaker.finish();
+        instrumentation.removeMonitor(monitor);
+    }
+
+    @Test
+    public void theButtonsAndRowsWork() {
+        place(360, 320);
+        Deck deck = DeckStore.load(context);
+        assertTrue(text(R.id.title), text(R.id.title).startsWith("Chinese · Arrival · 1 of 8"));
+        assertEquals(deck.lines().get(0).text, row(0, R.id.top));
+
+        tap(R.id.next);
+        until("the next situation", () -> text(R.id.title).contains("2 of 8"));
+        tap(R.id.back);
+        until("the first situation", () -> text(R.id.title).contains("1 of 8"));
+
+        tap(R.id.test);
+        String english = DeckStore.load(context).lines().get(0).english;
+        until("Test shows the English only", () -> english.equals(row(0, R.id.top)));
+        tapRow(0);
+        String chinese = DeckStore.load(context).lines().get(0).text;
+        until("the tapped line is shown", () -> chinese.equals(row(0, R.id.top)));
+        tap(R.id.test);
+        until("Test is off", () -> text(R.id.title).startsWith("Chinese"));
+
+        tap(R.id.switch_language);
+        until("Japanese", () -> text(R.id.title).startsWith("Japanese · Arrival"));
+        tapRow(1);
+    }
+
+    @Test
+    public void aWideWidgetShowsTwoLinesInARowAndBothCanBeTapped() {
+        place(700, 420);
+        Deck deck = DeckStore.load(context);
+        assertEquals(deck.lines().get(0).text, row(0, R.id.top));
+        assertEquals(deck.lines().get(1).text, row(0, R.id.top2));
+        tap(R.id.test);
+        String english = deck.lines().get(1).english;
+        until("Test shows the English only", () -> english.equals(row(0, R.id.top2)));
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(SpeakActivity.class.getName(), null, false);
+        instrumentation.runOnMainSync(() -> {
+            GridView list = widget.findViewById(R.id.lines);
+            assertTrue(list.getChildAt(0).findViewById(R.id.cell2).performClick());
+        });
+        Activity speaker = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
+        assertNotNull("A tap on the second line did not start the speaker screen", speaker);
+        String chinese = deck.lines().get(1).text;
+        until("the second line is shown", () -> chinese.equals(row(0, R.id.top2)));
+        speaker.finish();
+        instrumentation.removeMonitor(monitor);
+    }
+
+    @Test
+    public void talkOpensClaudeWithTheSituation() {
+        Intent talk = PhraseWidget.talkIntent(context, DeckStore.load(context));
+        assertEquals("claude.ai", talk.getData().getHost());
+        String request = talk.getData().getQueryParameter("q");
+        assertTrue(request, request.contains("Chinese") && request.contains("Arrival"));
+    }
+
+    @Test
+    public void noButtonTextIsCutOffAtTheSmallestSize() {
+        place(300, 180);
+        List<String> cut = new ArrayList<>();
+        for (int round = 0; round < 3; round++) {
+            instrumentation.runOnMainSync(() -> {
+                for (int id : new int[]{R.id.back, R.id.next, R.id.switch_language, R.id.test, R.id.talk}) {
+                    TextView t = widget.findViewById(id);
+                    Layout layout = t.getLayout();
+                    if (layout == null || layout.getLineEnd(0) < t.getText().length() || t.getWidth() < px(44) || t.getHeight() < px(48)) {
+                        cut.add("“" + t.getText() + "” " + t.getWidth() + "x" + t.getHeight());
+                    }
+                }
+            });
+            if (round == 0) {
+                tap(R.id.test);
+                until("Test", () -> text(R.id.title).startsWith("Test"));
+            } else if (round == 1) {
+                tap(R.id.switch_language);
+                until("Japanese", () -> text(R.id.title).contains("Japanese"));
+            }
+        }
+        assertTrue(cut.toString(), cut.isEmpty());
+    }
+
+    private void picture(String name, View view) {
+        instrumentation.runOnMainSync(() -> {
+            Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
-            canvas.drawColor(Color.rgb(128, 140, 150)); // stands for the wallpaper
-            v.draw(canvas);
+            canvas.drawColor(Color.rgb(70, 80, 100)); // stands for the wallpaper
+            view.draw(canvas);
             File folder = new File(context.getFilesDir(), "screenshots");
             folder.mkdirs();
             try (FileOutputStream out = new FileOutputStream(new File(folder, name + ".png"))) {
@@ -88,124 +240,34 @@ public class WidgetTest {
         });
     }
 
-    private void tap(int id) {
-        instrumentation.runOnMainSync(() -> assertTrue(draw(DeckStore.load(context), 320, 280).findViewById(id).performClick()));
-    }
-
-    private String state() {
-        Deck d = DeckStore.load(context);
-        return d.lang() + " " + d.index() + " " + d.revealed();
-    }
-
-    private void waitFor(String expected) {
-        long end = SystemClock.uptimeMillis() + 10_000;
-        while (!state().equals(expected) && SystemClock.uptimeMillis() < end) SystemClock.sleep(50);
-        assertEquals(expected, state());
-    }
-
-    @Test
-    public void theWidgetIsOfferedToTheHomeScreen() {
-        boolean found = false;
-        for (AppWidgetProviderInfo info : AppWidgetManager.getInstance(context).getInstalledProviders()) {
-            found |= info.provider.getPackageName().equals(context.getPackageName());
-        }
-        assertTrue(found);
-    }
-
-    @Test
-    public void theButtonsWork() {
-        waitFor("ja 0 false");
-        tap(R.id.main_action);
-        waitFor("ja 0 true");
-        tap(R.id.main_action);
-        waitFor("ja 1 false");
-        tap(R.id.back);
-        waitFor("ja 0 false");
-        tap(R.id.body);
-        waitFor("ja 0 true");
-        tap(R.id.switch_language);
-        waitFor("zh 0 false");
-        tap(R.id.main_action);
-        waitFor("zh 0 true");
-    }
-
-    @Test
-    public void listenOpensTheSpeaker() {
-        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(SpeakActivity.class.getName(), null, false);
-        tap(R.id.listen);
-        Activity speaker = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
-        assertNotNull("Listen did not start the speaker screen", speaker);
-        // Time for the speech engine to answer; a crash here fails the run.
-        SystemClock.sleep(3_000);
-        speaker.finish();
-        instrumentation.removeMonitor(monitor);
-        waitFor("ja 0 false");
-    }
-
-    @Test
-    public void largeWidgetsUseTheLargeLayout() {
-        assertEquals(R.layout.widget, PhraseWidget.layoutFor(250, 250));
-        assertEquals(R.layout.widget, PhraseWidget.layoutFor(700, 300));
-        assertEquals(R.layout.widget_large, PhraseWidget.layoutFor(360, 360));
-        assertEquals(R.layout.widget_large, PhraseWidget.layoutFor(700, 450));
-    }
-
-    @Test
-    public void noPhraseIsCutOffAtTheSmallestSize() {
-        assertNothingIsCut(250, 250);
-    }
-
-    /** The smallest size that gets the large text, and a size on a tablet. */
-    @Test
-    public void noPhraseIsCutOffInTheLargeLayout() {
-        assertNothingIsCut(PhraseWidget.LARGE_DP, PhraseWidget.LARGE_DP);
-        assertNothingIsCut(700, 450);
-    }
-
-    private void assertNothingIsCut(int widthDp, int heightDp) {
-        List<String> cut = new ArrayList<>();
-        instrumentation.runOnMainSync(() -> {
-            Deck deck = DeckStore.load(context);
-            for (int language = 0; language < 2; language++) {
-                for (int i = 0; i < deck.size(); i++) {
-                    deck.reveal();
-                    View v = draw(deck, widthDp, heightDp);
-                    for (int id : new int[]{R.id.phrase, R.id.reading, R.id.meaning, R.id.back, R.id.listen, R.id.main_action, R.id.switch_language}) {
-                        TextView t = v.findViewById(id);
-                        if (isCut(t)) cut.add(deck.lang() + " " + (i + 1) + ": " + context.getResources().getResourceEntryName(id) + " “" + t.getText() + "”");
-                    }
-                    deck.next();
-                }
-                deck.switchLanguage();
-            }
-        });
-        assertTrue(widthDp + "x" + heightDp + ": " + cut.size() + " texts are cut off: " + cut, cut.isEmpty());
-    }
-
-    private static boolean isCut(TextView t) {
-        Layout layout = t.getLayout();
-        if (layout == null) return true;
-        int lines = layout.getLineCount();
-        int room = t.getHeight() - t.getCompoundPaddingTop() - t.getCompoundPaddingBottom();
-        return layout.getLineEnd(Math.min(lines, t.getMaxLines()) - 1) < t.getText().length()
-                || layout.getLineBottom(lines - 1) > room + 2
-                || ((ViewGroup) t.getParent()).getHeight() < t.getBottom();
-    }
-
     @Test
     public void pictures() {
-        String mode = InstrumentationRegistry.getArguments().getString("mode", "light");
-        for (String lang : new String[]{"ja", "zh"}) {
-            Deck deck = DeckStore.load(context);
-            if (!deck.lang().equals(lang)) deck.switchLanguage();
-            DeckStore.save(context, deck);
-            picture(mode + "-" + lang + "-1-phrase", 320, 280);
-            deck.reveal();
-            DeckStore.save(context, deck);
-            picture(mode + "-" + lang + "-2-meaning", 320, 280);
-            picture(mode + "-" + lang + "-3-smallest", 250, 250);
-            picture(mode + "-" + lang + "-4-tablet", 700, 450);
+        picture("app", ((ViewGroup) activity.findViewById(android.R.id.content)).getChildAt(0));
+        place(360, 320);
+        for (String lang : new String[]{"zh", "ja"}) {
+            if (!DeckStore.load(context).lang().equals(lang)) tap(R.id.switch_language);
+            until(lang, () -> text(R.id.title).contains(lang.equals("zh") ? "Chinese" : "Japanese"));
+            // Eating: the third situation.
+            // One tap, then wait: a tap takes effect a moment later.
+            while (DeckStore.load(context).index() != 2) {
+                int before = DeckStore.load(context).index();
+                tap(R.id.next);
+                until("the next situation", () -> DeckStore.load(context).index() != before);
+            }
+            until("Eating", () -> text(R.id.title).contains("3 of 8"));
+            resize(360, 320);
+            picture(lang + "-1-phone", widget);
+            resize(360, 180);
+            picture(lang + "-2-small", widget);
+            resize(800, 420);
+            picture(lang + "-3-tablet", widget);
+            resize(360, 320);
+            tap(R.id.test);
+            until("Test", () -> text(R.id.title).startsWith("Test"));
+            tapRow(0);
+            picture(lang + "-4-test", widget);
+            tap(R.id.test);
+            until("Test is off", () -> !text(R.id.title).startsWith("Test"));
         }
-        instrumentation.runOnMainSync(() -> assertNotNull(activity.findViewById(R.id.add_widget)));
     }
 }

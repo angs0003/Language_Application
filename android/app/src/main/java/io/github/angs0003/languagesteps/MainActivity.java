@@ -14,8 +14,8 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.main);
         findViewById(R.id.add_widget).setOnClickListener(v -> addWidget());
-        findViewById(R.id.test_japanese).setOnClickListener(v -> test("ja", "こんにちは"));
         findViewById(R.id.test_chinese).setOnClickListener(v -> test("zh", "你好"));
+        findViewById(R.id.test_japanese).setOnClickListener(v -> test("ja", "こんにちは"));
         findViewById(R.id.voice_settings).setOnClickListener(v -> SpeakActivity.openVoiceSettings(this));
     }
 
