@@ -43,7 +43,7 @@ Read this file first. Then read only what the task needs:
 
 ## 3. Design rules (summary; full text in docs/design-rules.md)
 
-1. Bottom tab bar with 4 tabs (Learn, Practise, Listen, Travel); no 5th tab. Language drop-down and profile button in the top bar.
+1. Start: “Today’s list”; its menu opens the 4 tabs (Learn, Practise, Listen, Travel); no 5th tab.
 2. One primary action per screen (the highlighted card on tab screens, the right-hand bottom button elsewhere). Back is the left-hand button.
 3. Lesson template: close button and progress bar, one content area, Back and Continue. Quiz feedback in the bottom panel (green correct, red incorrect).
 4. No emoji in the interface: line icons through `ico(name)`, status marks `STATUS.*`.
@@ -51,7 +51,7 @@ Read this file first. Then read only what the task needs:
 6. Colour comes from the language (`body[data-lang]`): Japanese indigo, Chinese red. Tabs have no colours of their own. Fonts: Atkinson Hyperlegible; Noto Sans JP/SC for characters.
 7. Touch targets at least 44 px; body text 17 px.
 8. No timers, no auto-advance, no streak loss, no leaderboards, no flashing or animation.
-9. Literal feedback, "I do not know" on every question, Check answer before any result, Back to see earlier answers.
+9. Literal feedback, "I do not know" on every question, Check answer before any result, Back to see earlier answers (not “Today’s list”).
 10. Tapping a word opens a callout with its reading and meaning and reads it aloud; the star on the New word card saves it.
 11. Light and dark mode through the tokens. Use ’ and “ ” in visible text.
 

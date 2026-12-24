@@ -13,6 +13,7 @@ const found = new Set();
 async function openApp(page, lang) {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript(() => { window.LS_HOME = "tabs"; }); // the list of today has its own tests (today.spec.js)
   await page.route("**/config.js", r => r.fulfill({ contentType: "text/javascript", body: "window.LS_CONFIG={};" }));
   await page.route(/^https?:\/\/(?!localhost)/, r => r.abort()); // fonts, CDN, YouTube: offline for stable results
   await page.goto("/");

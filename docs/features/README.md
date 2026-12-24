@@ -30,4 +30,5 @@ One file per feature (moved from CLAUDE.md section 5). Read only the file of the
 - [Word card](word-card.md): note for readings that belong to the whole word (`WHOLE_READING`), and the no-break group of the last word and the full stop in sentences (`glossHTML` `grp`).
 - [Episode lines](episode-lines.md): Listen tab (Japanese): capture a line from an episode, then 5-line sessions (hear, say, see) with review; synced with the private `user_lines` table, processed on renhome.
 - [Your data](your-data.md): Settings card with “Download my data”: one JSON file with all progress, made on the device.
+- [Today’s list](today.md): the one-page start screen (items, tablet layout, menu, setting “Start screen”, fallback).
 - [Android home screen widget](android-widget.md): a separate Android app in `android/`: one travel phrase on the home screen, offline, APK released by GitHub Actions.
