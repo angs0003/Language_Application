@@ -111,6 +111,8 @@ async function epPush(){
       if(x.op===op&&x.u===u0){if(op==="del")delete S[l].eplines[x.id];else delete x.op;}
     }
     try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+    /* A push that worked removes an old "Could not sync lines" message. */
+    if(epDb.msg){epDb.msg="";if(view.s==="eplist")render();}
   }catch(e){epDbErr(e);}
 }
 const cmpW=r=>[r.box,r.due,r.saved,r.reading,r.meaning,r.sentence,r.source,r.saved_box,r.saved_due,r.lapses||0,r.saved_lapses||0,r.sentence_tokens||null];

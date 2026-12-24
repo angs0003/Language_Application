@@ -38,8 +38,8 @@ function mockDB(store, user) {
     auth: { getSession: async () => ({ data: { session: user ? { user } : null } }), signInWithOtp: async () => ({ error: null }), signOut: async () => ({ error: null }) }
   };
 }
-/* url and before(window) are optional: the address of the page, and code that runs before the page starts (for example to fill localStorage). */
-function makeDom({ db, failures, url, before }) {
+/* Both optional: setup(window) runs before the app scripts (for example to add a fake SpeechRecognition or fill localStorage); url is the address of the page. */
+function makeDom({ db, failures, setup, url }) {
   let html = fs.readFileSync(path.join(root, "index.html"), "utf8")
     .replace(/<script src="config\.js"><\/script>/, "<script>window.LS_CONFIG=" + JSON.stringify(db ? { supabaseUrl: "https://db.test", supabaseAnonKey: "anon" } : {}) + ";</script>")
     .replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"[^>]*><\/script>/, "");
@@ -48,7 +48,7 @@ function makeDom({ db, failures, url, before }) {
     w.scrollTo = () => {}; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
     w.speechSynthesis = { speak(u) { setTimeout(() => u.onend && u.onend(), 1); }, cancel() {}, getVoices() { return []; } };
     if (db) w.supabase = { createClient: () => db };
-    if (before) before(w);
+    if (setup) setup(w);
   } });
   return dom;
 }

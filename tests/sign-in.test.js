@@ -96,7 +96,7 @@ const text = (d) => d.window.document.getElementById("main").textContent;
     online
       ? { data: { session: { user } } }
       : { data: { session: null }, error: { name: "AuthRetryableFetchError", message: "Failed to fetch" } };
-  const o = makeDom({ db: odb, failures, before: seed });
+  const o = makeDom({ db: odb, failures, setup: seed });
   await ready(o);
   await wait(100);
   const O = tools(o, failures);
@@ -140,7 +140,7 @@ const text = (d) => d.window.document.getElementById("main").textContent;
   const h = makeDom({
     db: hdb,
     failures,
-    before: (w) => {
+    setup: (w) => {
       seed(w);
       Object.defineProperty(w.navigator, "onLine", { value: false });
     },
@@ -151,7 +151,7 @@ const text = (d) => d.window.document.getElementById("main").textContent;
   const e = makeDom({
     db: Object.assign(mockDB(store, null), {}),
     failures,
-    before: (w) => {
+    setup: (w) => {
       seed(w);
       w.localStorage.removeItem("ls-content-cache");
     },
@@ -164,7 +164,7 @@ const text = (d) => d.window.document.getElementById("main").textContent;
   const x = makeDom({
     db: mockDB(store, null),
     failures,
-    before: (w) => {
+    setup: (w) => {
       seed(w);
       w.localStorage.removeItem(AUTH);
     },
