@@ -1,7 +1,8 @@
 name: Android widget
 # Builds and tests the Android home screen widget (android/). It does not touch the web app or its publishing.
-# On main it also publishes a signed APK as a GitHub release, when the two signing secrets exist
-# (ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD, see docs/features/android-widget.md).
+# On main it also publishes a signed APK as a GitHub release. With the two signing secrets
+# (ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD, see docs/features/android-widget.md) an update installs over the old app.
+# Without them a key is made for this one build, and the app must be removed before an update.
 on:
   push:
     paths: ["android/**", "content/**", "tools/build-widget-phrases.js", "tools/load-content.js", "tools/lib-content-files.js", ".github/workflows/android.yml"]
@@ -83,24 +84,29 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::warning::No APK was published. Add the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (docs/features/android-widget.md), then run this workflow again."
-            exit 0
-          fi
           export JAVA_HOME="$JAVA_HOME_17_X64"
           KEY="$RUNNER_TEMP/widget.jks"
           trap 'rm -f "$KEY"' EXIT
-          echo "$KEYSTORE_BASE64" | base64 -d > "$KEY"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KEY"
+            echo "note=An update installs over the app that is on the phone." >> "$GITHUB_OUTPUT"
+          else
+            # A key that exists only during this run. It is never stored, so nobody can sign an update with it later.
+            export KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -alias widget -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD -dname "CN=Language Steps widget, one build"
+            echo "::warning::Signed with a key made for this build only, because the signing secrets are not set (docs/features/android-widget.md)."
+            echo "note=Remove the Language Steps widget app from the phone before you install this or a later file." >> "$GITHUB_OUTPUT"
+          fi
           SIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           "$SIGNER" sign --ks "$KEY" --ks-key-alias widget --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
             --out "$RUNNER_TEMP/language-steps-widget.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
           "$SIGNER" verify --print-certs "$RUNNER_TEMP/language-steps-widget.apk"
-          echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Publish the release
-        if: steps.sign.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGN_NOTE: ${{ steps.sign.outputs.note }}
         run: |
           gh release create "widget-v1.$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/language-steps-widget.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Android widget 1.$GITHUB_RUN_NUMBER" \
-            --notes "Open this page on the Android phone and tap language-steps-widget.apk. Installation steps: docs/features/android-widget.md."
+            --notes "Open this page on the Android phone and tap language-steps-widget.apk. Installation steps: docs/features/android-widget.md. $SIGN_NOTE"
