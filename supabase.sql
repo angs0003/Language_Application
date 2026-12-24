@@ -103,6 +103,8 @@ create table if not exists public.user_lines (
 create index if not exists user_lines_state on public.user_lines (lang, state, created_at);
 
 alter table public.user_lines enable row level security;
+-- Supabase does not give a new table to signed-in users by itself.
+grant select, insert, update, delete on public.user_lines to authenticated;
 drop policy if exists "own lines" on public.user_lines;
 create policy "own lines" on public.user_lines for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
