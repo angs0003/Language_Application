@@ -93,8 +93,8 @@ jobs:
           else
             # A key that exists only during this run. It is never stored, so nobody can sign an update with it later.
             export KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
-            keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -alias widget -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD -dname "CN=Language Steps widget, one build"
+            "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEY" -storetype PKCS12 -alias widget -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD -dname "CN=Language Steps widget one build"
             echo "::warning::Signed with a key made for this build only, because the signing secrets are not set (docs/features/android-widget.md)."
             echo "note=Remove the Language Steps widget app from the phone before you install this or a later file." >> "$GITHUB_OUTPUT"
           fi
