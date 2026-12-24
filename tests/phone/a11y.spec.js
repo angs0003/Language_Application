@@ -1,7 +1,7 @@
 /* Accessibility check with axe (WCAG 2.2 level A and AA rules) on every registered screen (tests/phone/screens.js), in both languages, in light and dark mode.
-   It runs on the iPhone project only (the result does not depend on the phone size).
+   It runs once, on the Pixel 9 Pro project only (the owner uses an Android phone). It is skipped on the iPhone 15 Pro project and in the WebKit run.
    A violation that cannot be fixed at once is listed in a11y-baseline.json ("<language> <screen>|<mode>": [rule ids]): it is reported, not failed. A new violation fails the test.
-   The file does not exist while there are none. Create or refresh it with: UPDATE_A11Y_BASELINE=1 npx playwright test a11y --workers=1 --project="iPhone 15 Pro" */
+   The file does not exist while there are none. Create or refresh it with: UPDATE_A11Y_BASELINE=1 npx playwright test a11y --workers=1 --project="Pixel 9 Pro" */
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const fs = require("fs"), path = require("path");
@@ -14,7 +14,7 @@ for (const lang of ["zh", "ja"]) {
   for (const sc of require("./screens.js").selected) {
     if (sc.langs && !sc.langs.includes(lang)) continue;
     test(`a11y ${lang} ${sc.name}`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== "iPhone 15 Pro", "runs once, on the iPhone project");
+      test.skip(testInfo.project.name !== "Pixel 9 Pro", "runs once, on the Pixel 9 Pro project");
       if (sc.name === "Kanji list") test.setTimeout(90000); // the Japanese kanji list takes about 27 to 35 s in axe; the default 30 s fails on a loaded machine
       await page.route("**/config.js", r => r.fulfill({ contentType: "text/javascript", body: "window.LS_CONFIG={};" }));
       await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
@@ -37,7 +37,7 @@ for (const lang of ["zh", "ja"]) {
   }
 }
 test.afterAll(({}, testInfo) => {
-  if (UPDATE && testInfo.project.name === "iPhone 15 Pro") {
+  if (UPDATE && testInfo.project.name === "Pixel 9 Pro") {
     const out = {}; Object.keys(found).sort().forEach(k => { if (found[k].length) out[k] = found[k]; });
     if (Object.keys(out).length) fs.writeFileSync(BASE_FILE, JSON.stringify(out, null, 1) + "\n"); else if (fs.existsSync(BASE_FILE)) fs.unlinkSync(BASE_FILE);
   }
