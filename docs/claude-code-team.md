@@ -20,7 +20,7 @@ small fix, approve the plan, then let Claude Code build. Use `/clear` to start a
 | `/check-content` | Validate and review content without changing it |
 | `/design-check` | Check changed screens against the design rules |
 | `/release` | Security check, tests, commit to a branch, open a pull request (you merge; the Deploy workflow publishes) |
-| `/ship` | Runs by itself after a build: docs, screen check, code and security review, fixes, draft pull request, CI. Then merge after you say so, Deploy, cleanup |
+| `/ship` | Runs by itself after a build on your computer: screen check, code and security review, fixes, docs, draft pull request, CI. Then merge after you say so, Deploy, cleanup |
 | `/add-video` | Add one video you chose to the catalogue, after the video-curator checks it |
 | `/curate-videos` | Find and check new catalogue videos for a level |
 
@@ -98,8 +98,8 @@ Use only for parallel content work, for example Japanese Level 2 Part 2 and Chin
 
 1. You approve the plan. Claude Code builds it on a branch, the team reviews it, Claude Code fixes the findings and opens a draft pull request (`/ship`, steps 1 to 4). You do nothing in this part.
 2. GitHub runs the `test` check on the pull request.
-3. You get one short report. Say “merge” in the chat (or merge on GitHub) when `test` is green. After the plan, this is the only manual step.
-   The **Review** workflow on GitHub skips draft pull requests; the reviews of step 1 have already run.
+3. You get one short report. Say “merge” in the chat when `test` is green. After the plan, this is the only manual step.
+   To merge on GitHub instead, first tap **Ready for review**, because the pull request is a draft. Both ways also start the **Review** workflow, which posts one more comment.
 4. The Deploy workflow runs on `main`: test → upload content if it changed → set `CACHE` → publish to GitHub Pages.
 5. The app shows the change 1 to 3 minutes after the merge, at its next start.
 6. If the Deploy workflow fails: open **Actions** on GitHub, read the failed step, fix it in a new pull request,

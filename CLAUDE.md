@@ -84,8 +84,9 @@ The steps for a part of 150 words (themes, grammar points, chapters, kanji, word
 5. Tell the owner what changed, in numbered points, with the pull request link. The owner merges after the `test` check is green.
 6. For a UI change: run the `screen-verifier` subagent (screenshots in both languages at both phone sizes), and test every screen where the feature appears. A new screen is added to the area file `tests/phone/screens/<area>.js`. For a short run use `npm run test:phone:area -- <area>`; the full `npm run test:phone` stays required before a commit.
 
-7. Points 1 to 6 run without a question to the owner. After the owner approves a plan (or asks for a small fix), the main session builds it, then reads `.claude/commands/ship.md` and follows
-   steps 1 to 4: checks, docs, reviews by the team, fixes, draft pull request, green `test` check, one short report. The owner's only step after the plan is the merge.
+7. On the owner's computer, points 1 to 6 run without a question to the owner. After the owner approves a plan (or asks for a small fix), the main session builds it, then reads `.claude/commands/ship.md`
+   and follows its steps 1 to 4: checks, reviews by the team, fixes, docs, draft pull request, green `test` check, one short report. The merge always needs the owner's own message for that pull request.
+   In GitHub Actions section 12 applies instead. `/add-part` stops after its report.
 
 ## 9. Team setup in .claude/
 
