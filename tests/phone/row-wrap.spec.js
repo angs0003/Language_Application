@@ -30,6 +30,9 @@ const addMeasure = (page, width) => page.evaluate(vw => {
     return list;
   };
   const rangeOf = (n, from, to) => { const r = document.createRange(); r.setStart(n, from); r.setEnd(n, to); return [...r.getClientRects()]; };
+  /* The piece the browser does not break: a word with its brackets and comma, which stay with it. A line may break after a hyphen and beside Japanese or
+     Chinese characters. */
+  const UNIT = /[^\s\-\u3000-\u30ff\u4e00-\u9fff]*[A-Za-zÀ-ɏ][^\s\-\u3000-\u30ff\u4e00-\u9fff]*/g;
   /* The width the text column of a row can have: the row without its other parts and the gaps. It does not use the measured width of the column itself. */
   const column = (row, holder) => {
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0, style = getComputedStyle(row);
@@ -44,8 +47,7 @@ const addMeasure = (page, width) => page.evaluate(vw => {
     document.querySelectorAll("#main .kcard").forEach(card => {
       const text = card.lastElementChild, room = column(card, text);
       nodes(text).forEach(n => {
-        for (const m of n.data.matchAll(/[^\s\-\u3000-\u30ff\u4e00-\u9fff]*[A-Za-zÀ-ɏ][^\s\-\u3000-\u30ff\u4e00-\u9fff]*/g)) {
-          /* a word with its brackets and comma, which stay with it; a line may break after a hyphen and beside Japanese characters */
+        for (const m of n.data.matchAll(UNIT)) {
           const rects = rangeOf(n, m.index, m.index + m[0].length);
           out.texts++;
           if (rects.some(r => r.right > card.getBoundingClientRect().right + 0.5)) bad(`the word “${m[0]}” goes past the card`);
@@ -72,7 +74,7 @@ const addMeasure = (page, width) => page.evaluate(vw => {
         for (const n of nodes(holder)) if (rangeOf(n, 0, n.length).some(r => r.right > b.left + 0.5)) bad(`“${n.data.trim()}” reaches the ${name} button`);
       });
       nodes(holder).forEach(n => {
-        for (const m of n.data.matchAll(/[A-Za-zÀ-ɏ’']+/g)) {
+        for (const m of n.data.matchAll(UNIT)) {
           const rects = rangeOf(n, m.index, m.index + m[0].length);
           out.texts++;
           if (lineCount(rects) < 2) continue;
