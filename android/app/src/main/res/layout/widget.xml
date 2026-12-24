@@ -43,7 +43,7 @@
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="0.9"
+            android:layout_weight="1"
             android:text="@string/back_arrow"
             android:contentDescription="@string/back" 
             android:textSize="22sp" />
@@ -52,7 +52,7 @@
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="0.9"
+            android:layout_weight="1"
             android:layout_marginStart="4dp"
             android:text="@string/next_arrow"
             android:contentDescription="@string/next" 
@@ -62,21 +62,21 @@
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1.4"
+            android:layout_weight="1.2"
             android:layout_marginStart="4dp" />
         <Button
             android:id="@+id/test"
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1.4"
+            android:layout_weight="1.2"
             android:layout_marginStart="4dp" />
         <Button
             android:id="@+id/talk"
             style="@style/WidgetButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_weight="1.4"
+            android:layout_weight="1.2"
             android:layout_marginStart="4dp"
             android:text="@string/talk" />
     </LinearLayout>
