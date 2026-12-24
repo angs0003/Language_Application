@@ -134,6 +134,27 @@ async function dbInit(){
   window.addEventListener("online",()=>dbPush());
   await dbPull();
 }
+/* ---------- Your data (docs/features/your-data.md) ----------
+   One JSON file with the state S, made on the device. S holds no sign-in data (the session belongs to supabase-js, the user is in dbUser). */
+function dataFileName(d){const p=n=>String(n).padStart(2,"0");return `language-steps-data-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;}
+/* A copy of S without episode lines that the learner deleted and that still wait for the next sync. */
+function dataFileText(d){
+  const progress=JSON.parse(JSON.stringify(S));
+  for(const l of ["zh","ja"])for(const [id,x] of Object.entries(progress[l].eplines))if(x.op==="del")delete progress[l].eplines[id];
+  return JSON.stringify({app:"Language Steps",madeAt:d.toISOString(),progress},null,2);
+}
+function downloadData(){
+  try{
+    const now=new Date(),name=dataFileName(now),url=URL.createObjectURL(new Blob([dataFileText(now)],{type:"application/json"}));
+    setTimeout(()=>URL.revokeObjectURL(url),6e4);/* Safari reads the file after the click, so the address stays valid for one minute */
+    const a=document.createElement("a");a.href=url;a.download=name;a.click();
+    view.dataMsg=`The file was made: ${name}`;
+  }catch(e){view.dataMsg="The file was not made. Your progress was not changed.";}
+  render();
+}
+function dataCard(){
+  return uiCard(`<h2>Your data</h2><p class="small">Downloads one file with your progress in both languages, your settings, your saved words and your episode lines. The file is made on this device and is not sent anywhere. It does not contain sign-in data. Nothing is deleted or changed.</p>${view.dataMsg?`<p class="small" role="status"><strong>${esc(view.dataMsg)}</strong></p>`:""}${uiBtn("Download my data",downloadData,"sec")}`);
+}
 function accountCard(){
   if(!DB)return `<div class="card"><h2>Account</h2><p class="small" style="margin:0">The database is not set up, so progress is saved on this device only. See README step 2.</p></div>`;
   return `<div class="card"><h2>Account</h2><p class="small">Signed in as ${esc(dbUser&&dbUser.email||"")}. All progress is saved to your account automatically.</p>${dbMsg?`<p class="small"><strong>${esc(dbMsg)}</strong></p>`:""}<p class="small muted">Content version: ${esc(window.LS_CONTENT_VERSION||"bundled")}.</p><div class="inline"><button class="btn sec" data-a="${A(()=>{dbPull().then(render);})}">Sync now</button><button class="btn sec" data-a="${A(async()=>{try{await DB.auth.signOut();}catch(e){}try{localStorage.removeItem(KEY);localStorage.removeItem("ls-content-cache");}catch(e){}location.reload();})}">Sign out</button></div></div>`;
