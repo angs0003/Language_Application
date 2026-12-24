@@ -172,6 +172,33 @@ const start = async (setup) => { const dom = makeDom({ db: null, failures, setup
   ev("tdAnswer=function(){throw new Error('test')};console.error=()=>{};tdLock=0"); btn(now(), "Next").click();
   check(ev("view.s") === "home" && $("#main").textContent.includes("could not be shown"), "an error on a tap shows the tabs with a note");
 
+  /* While a question is open the tablet panel shows no words of an earlier phrase: the asked word can be one of them, the missing word of a blank item, or be inside a longer word */
+  dom = await start(); ({ d, W } = tools(dom, failures));
+  const last = `[{key:"p",text:"ありがとうございます",meaning:"Thank you very much.",tokens:[["ありがとうございます","arigatou gozaimasu","thank you very much"],["水","mizu","water"]]}]`;
+  const detail = cur => ev(`(function(){const e=document.createElement("div");e.innerHTML=tdDetail("ja",${last},${cur});return [...e.querySelectorAll(".tdwt")].map(x=>x.textContent).join(",")+"|"+e.textContent;})()`);
+  for (const [name, cur] of [["longer word", `{type:"word",key:"a",text:"ありがとう",meaning:"thank you"}`], ["blank item", `{type:"mistake",mk:"blank",key:"b",text:"水をください",meaning:"Water, please.",tokens:[["水","mizu","water"]],idx:0}`], ["other word", `{type:"word",key:"x",text:"駅",meaning:"station"}`]]) {
+    const out = detail(cur);
+    check(out.split("|")[0] === "" && !out.includes("ありがとう") && !out.includes("thank you") && !out.includes("water"), "open question (" + name + "): no words of the last phrase: " + out);
+    check(out.includes("No words show here while a question is open."), "open question (" + name + "): the panel says why it has no words");
+  }
+  check(detail("null").includes("Words of your last answer"), "no open question: the words of the last phrase are shown");
+
+  /* Colours: dark by default, applied before the app files, kept after a reload; bad values are normalised */
+  const theme = () => d.documentElement.getAttribute("data-theme");
+  check(theme() === "dark" && ev("S.settings.colours") === "dark", "colours are dark by default");
+  check(ev('normalize({settings:{colours:"blue"}}).settings.colours') === "dark", "a bad colours value becomes dark");
+  ev("view={s:'settings'};render()");
+  check(btn($("#main"), "Dark").getAttribute("aria-selected") === "true", "Settings: “Dark” is selected");
+  btn($("#main"), "Light").click(); check(theme() === "light" && d.querySelector('meta[name="theme-color"]').content === "#2F4A8A", "“Light” applies at once");
+  btn($("#main"), "Same as the phone").click(); check(theme() === null, "“Same as the phone” removes data-theme");
+  for (const c of ["light", "phone"]) {
+    const saved = JSON.stringify({ v: 1, settings: { colours: c } });
+    let early = "unset";
+    dom = makeDom({ db: null, failures, setup: w => { w.localStorage.setItem("language-steps-v1", saved); w.document.addEventListener("DOMContentLoaded", () => { early = w.document.documentElement.getAttribute("data-theme"); }); } });
+    await ready(dom);
+    check(early === (c === "phone" ? null : c) && dom.window.document.documentElement.getAttribute("data-theme") === early, "saved colours “" + c + "” apply on start: " + early);
+  }
+
   failures.forEach(f => console.log("FAIL:", f));
   console.log(failures.length ? failures.length + " failure(s)." : "Today screen test OK.");
   process.exit(failures.length ? 1 : 0);

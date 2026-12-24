@@ -36,6 +36,7 @@ const server = http.createServer((req, res) => {
       await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
       await page.goto(base + "/"); await page.waitForFunction(() => document.querySelectorAll(".tabb").length === 4);
       await page.evaluate(l => { if (S.lang !== l) setLang(l); S[l].placed = true; render(); }, lang);
+      await page.evaluate(c => { S.settings.colours = c; render(); }, has("dark") ? "dark" : "light"); // the app is dark by default
       await page.evaluate(arg("js")); await page.waitForTimeout(300);
       let f = path.join(OUT, `${name}-${size}.png`); await page.screenshot({ path: f, fullPage: has("full") }); files.push(f);
       if (arg("after")) { await page.evaluate(arg("after")); await page.waitForTimeout(300); f = path.join(OUT, `${name}-after-${size}.png`); await page.screenshot({ path: f, fullPage: has("full") }); files.push(f); }
