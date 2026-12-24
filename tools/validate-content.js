@@ -19,6 +19,8 @@ function checkLine(where, ln) {
   if (k < 0) err(where, "missing ' = English'");
   ln.slice(0, k).split(" / ").forEach(t => {
     const p = t.split("|");
+    /* A "/" in the text means a word break written without its spaces (" / "). */
+    if (p[0].includes("/")) return err(where, "word break without a space on both sides of '/':", JSON.stringify(t));
     if (PUN.test(p[0])) return;
     if (p.length !== 3 || !p[0] || !p[1] || !p[2]) err(where, "bad token:", JSON.stringify(t));
   });
@@ -67,7 +69,7 @@ for (const [name, themes, width] of [["zh", ZH, 6], ["ja", JA, 7]]) {
   (CASUAL[name] || []).forEach((c, i) => {
     const w = `${name} casual lesson ${i + 1}`;
     if (!c || typeof c.t !== "string" || !c.t || typeof c.e !== "string" || !c.e || !Array.isArray(c.p) || c.p.length < 4 || c.p.length > 6) return err(w, "needs t, e and 4 to 6 pairs in p");
-    c.p.forEach((x, j) => { if (!Array.isArray(x) || x.length !== 3 || typeof x[2] !== "string" || !x[2]) return err(w, "pair", j + 1, "must be [polite, casual, who]"); checkLine(`${w} polite ${j + 1}`, x[0]); checkLine(`${w} casual ${j + 1}`, x[1]); if (x[0] === x[1]) err(w, "pair", j + 1, "polite and casual are the same"); });
+    c.p.forEach((x, j) => { if (!Array.isArray(x) || x.length !== 3 || typeof x[2] !== "string" || !x[2]) return err(w, "pair", j + 1, "must be [polite, casual, who]"); if (/^to /i.test(x[2].trim())) err(w, "pair", j + 1, "who must not start with 'to' (the app writes it):", JSON.stringify(x[2])); checkLine(`${w} polite ${j + 1}`, x[0]); checkLine(`${w} casual ${j + 1}`, x[1]); if (x[0] === x[1]) err(w, "pair", j + 1, "polite and casual are the same"); });
   });
   console.log(`${name}: ${themes.length} themes, ${seen.size} words, ${story.length} chapters, ${GR[name].length} grammar points, ${trip.length} travel situations, ${themes.reduce((n, t) => n + t[1].filter(w => w.length === width + 1).length, 0)} of ${seen.size} example sentences with word breaks`);
 }
