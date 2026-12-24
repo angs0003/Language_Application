@@ -131,7 +131,9 @@ public class WidgetTest {
         Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(SpeakActivity.class.getName(), null, false);
         instrumentation.runOnMainSync(() -> {
             GridView list = widget.findViewById(R.id.lines);
-            assertTrue(list.getChildAt(position).findViewById(R.id.row).performClick());
+            // A home screen handles a tap on a row as a click on the list item.
+            View row = list.getChildAt(position);
+            assertTrue("The list did not take the tap", list.performItemClick(row, position, list.getItemIdAtPosition(position)));
         });
         Activity speaker = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
         assertNotNull("A tap on a line did not start the speaker screen", speaker);
@@ -224,7 +226,12 @@ public class WidgetTest {
             if (!DeckStore.load(context).lang().equals(lang)) tap(R.id.switch_language);
             until(lang, () -> text(R.id.title).contains(lang.equals("zh") ? "Chinese" : "Japanese"));
             // Eating: the third situation.
-            while (DeckStore.load(context).index() != 2) tap(R.id.next);
+            // One tap, then wait: a tap takes effect a moment later.
+            while (DeckStore.load(context).index() != 2) {
+                int before = DeckStore.load(context).index();
+                tap(R.id.next);
+                until("the next situation", () -> DeckStore.load(context).index() != before);
+            }
             until("Eating", () -> text(R.id.title).contains("3 of 8"));
             resize(360, 320);
             picture(lang + "-1-phone", widget);
