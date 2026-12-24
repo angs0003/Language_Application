@@ -31,3 +31,12 @@ tmp/
 # Phone test output
 test-results/
 playwright-report/
+
+# Android widget: built files and signing keys
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/phrases.json
+android/local.properties
+*.jks
+*.keystore

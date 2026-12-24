@@ -115,7 +115,7 @@ const PLAY_ALL = `window.playAll=function(l,f){let n=0;for(;;){const s=tdState(l
 
   /* 10. Two devices through the simulated database: phr, today and settings.home reach the second device. */
   const store = {}; mockDB(store, null); store.tables.content = buildRows(loadContent(), "v-test");
-  const user = { id: "user-1", email: "ae@example.com" };
+  const user = { id: "user-1", email: "user@example.com" };
   const device = async () => { const d = makeDom({ db: mockDB(store, user), failures }); await ready(d); await wait(300); d.window.eval(PLAY_ALL); return d.window; };
   const A = await device();
   A.eval(`S.settings.home="list";save();tdEnsure("ja");for(let i=0;i<4;i++){const x=tdItems("ja")[i];tdAnswer("ja",i,x.type==="learn"?"seen":true);}`);
