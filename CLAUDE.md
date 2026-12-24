@@ -83,11 +83,13 @@ The steps for a part of 150 words (themes, grammar points, chapters, kanji, word
    Do not change `CACHE` in `sw.js` and do not run `npm run upload`: the Deploy workflow does both after the merge.
 5. Tell the owner what changed, in numbered points, with the pull request link. After the `test` check is green, the owner merges, or tells the main session to merge (`/ship` step 5); no agent merges.
 6. For a UI change: run the `screen-verifier` subagent (screenshots in both languages at both phone sizes), and test every screen where the feature appears. A new screen is added to the area file `tests/phone/screens/<area>.js`. Before each push, run the phone tests of the touched area: `npm run test:phone:area -- <area>`. Run the full `npm run test:phone` once, before the pull request is opened.
+7. On the owner's computer, points 1 to 6 run without a question. When an approved plan (or a small fix) is built, the main session reads `.claude/commands/ship.md` and follows its steps 1 to 4 (from checks to report). The merge always needs the owner's own message.
+   In GitHub Actions, section 12 applies.
 
 ## 9. Team setup in .claude/
 
 Commands (`.claude/commands/`): `/add-part`, `/check-content`, `/design-check`, `/release`, `/add-video`, `/curate-videos`, `/research`,
-`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, CI, merge after the owner says so, cleanup),
+`/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (team reviews, pull request, CI, merge after the owner says so, cleanup),
 `/shot` (screenshots of any screen at the phone sizes).
 Subagents (`.claude/agents/`, 16, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
 `ui-engineer`, `test-runner`, `pr-watcher` (opens a pull request (draft unless the owner asks for ready) and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release` and `/ship`), `video-curator`

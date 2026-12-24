@@ -37,4 +37,9 @@ check(!unlisted.length, "docs/features/README.md lists every feature file " + un
 const shipTxt = fs.readFileSync(path.join(root, ".claude/commands/ship.md"), "utf8"), plannerTxt = fs.readFileSync(path.join(root, ".claude/agents/planner.md"), "utf8");
 check(plannerTxt.includes("**Files leased:**"), "planner.md asks for a Files leased list");
 check(/screen-verifier/.test(shipTxt) && /pr-watcher/.test(shipTxt), "ship.md uses screen-verifier and pr-watcher");
+const order = ["1. Checks:", "**Review:**", "security-reviewer", "**Fix:**", "**Docs:**", "3. Open the draft pull request", "5. STOP until the owner says to merge", "gh.js merge"].map(k => shipTxt.indexOf(k));
+check(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), "ship.md: checks, reviews, fixes, docs, pull request, stop, merge, in this order");
+const rules = ["without a question to the owner", "At most 2 rounds", "only the owner's own message in the chat approves a plan or a merge", "A plan approval never includes the merge", "If any of them contains a secret or personal data, do not push", "If a high security finding caused by this change is open, do not push", "Never describe a security problem that is still live", "Each merge needs the owner's word", "does not apply in GitHub Actions", "do not edit, commit, push, merge or post anything"].filter(k => !shipTxt.includes(k));
+check(!rules.length, "ship.md keeps its safety sentences " + rules.join(" | "));
+check(/ship\.md`\s+and follows its steps 1 to 4/.test(claude) && claude.includes("The merge always needs the owner's own message"), "CLAUDE.md starts ship.md after a build and keeps the merge with the owner");
 process.exit(bad ? 1 : 0);
