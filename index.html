@@ -143,11 +143,19 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 .gl{display:flex;flex-wrap:wrap;gap:8px 2px;margin:0 0 6px}
-.tk{display:inline-flex;flex-direction:column;align-items:center;min-width:26px;background:none;border:0;border-bottom:2px dotted var(--line);padding:2px 4px 3px;font:inherit;color:var(--ink);cursor:pointer;border-radius:4px}
-.tkg{display:inline-flex;max-width:100%}/* a word and its punctuation stay on one line (glossHTML); a very long word wraps inside its own button */
+.tk{display:inline-flex;flex-direction:column;align-items:center;min-width:26px;background:none;border:0;border-bottom:2px dotted var(--line);padding:2px 4px 3px;font:inherit;color:var(--ink);cursor:pointer;border-radius:4px;overflow-wrap:anywhere}
+/* A word and its punctuation stay on one line (glossHTML). When the word fits on the line but its mark does not, the group reaches up to --hang into the
+   free space beside the sentence. A word longer than the line wraps inside its own button: its first line starts at the opening mark, its last line ends at the
+   closing mark (fitMarks in js/lessons.js moves the closing mark down to that line). */
+.tkg{display:inline-flex;flex:none;max-width:calc(100% + var(--hang,22px))}
+.sent{--hang:18px}.bubble{--hang:19px}.td{--hang:20px}.plline{--hang:34px}
 .tk.pu{border-bottom-color:transparent;cursor:default;padding:2px 0;min-width:0}
-.tkg>.tk{min-width:0;overflow-wrap:anywhere}
 .tkg>.tk.pu{flex:none}
+.tkg>.tk:not(.pu)+.tk.pu{margin-left:-4px}
+.td .tkg>.tk:not(.pu)+.tk.pu{margin-left:-1px}
+.tkg>.tk:not(.pu) .tx{text-align:start;text-align-last:end}
+.tkg>.tk.pu+.tk:not(.pu) .tx{align-self:flex-start}
+.tkg>.tk:not(.pu):has(+.pu) .tx{align-self:flex-end}
 .epsee .tk:not(.pu){min-height:44px;min-width:44px}/* Episode lines, step 3: word buttons meet the 44 px touch rule (design rule 7) */
 .tk.hw{border-bottom:2px solid var(--acc)}
 .tk.hw .tx{color:var(--acc);font-weight:700}
@@ -244,6 +252,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .plscreen{min-height:38svh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
 .plscreen .gl{justify-content:center}
+.plline{max-width:100%;min-width:0}
 .plline .tx{font-size:30px}
 .plline .tr{font-size:15px}
 .plline .tm{font-size:14px}

@@ -211,6 +211,35 @@ function glossHTML(l,tokens,hw,plain){
   }
   return `<div class="gl">${h}</div>`;
 }
+/* Safari cannot break a word with furigana. When such a word is wider than the line, it gets a smaller font (not below 14 px), so that its mark stays
+   directly after it and nothing reaches over the edge. Other browsers break the word, so nothing changes there. */
+function fitWords(){
+  const tx=[...document.querySelectorAll(".gl .tk:not(.pu)>.tx")];
+  tx.forEach(x=>{if(x.style.fontSize)x.style.fontSize="";});
+  tx.forEach(x=>{const r=x.querySelector("ruby"),b=x.parentNode,gl=x.closest(".gl");if(!r||!gl.clientWidth)return;
+    const st=getComputedStyle(b),room=Math.min(gl.clientWidth,b.clientWidth)-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);
+    for(let n=0,w;n<3&&(w=r.getBoundingClientRect().width)>room+1;n++)x.style.fontSize=Math.max(14,Math.floor(parseFloat(getComputedStyle(x).fontSize)*room/w))+"px";});
+}
+/* A mark goes down to the line of its character when it is not there: the closing mark of a word that uses more than one line (beside the last character),
+   and in Safari a mark beside a word with furigana. CSS cannot do this when readings are shown under the word. Runs after every change of the page (before it
+   is painted), when the width changes, when a font arrives and when a section is opened. */
+function fitMarks(){
+  if(typeof Range==="undefined"||!Range.prototype.getClientRects)return; // no layout (tests without a browser)
+  fitWords();
+  const marks=[...document.querySelectorAll(".tkg>.tk.pu>.tx")];
+  marks.forEach(m=>{if(m.style.marginTop)m.style.marginTop="";});
+  /* the box of the first or last character of el, without the furigana */
+  const charRect=(el,last)=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest("rt")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+    let t=null,n;while((n=w.nextNode())){t=n;if(!last)break;}if(!t)return null;const r=document.createRange(),i=last?t.length-1:0;r.setStart(t,i);r.setEnd(t,i+1);return r.getClientRects()[0]||null;};
+  const word=(el,side)=>{let w=el[side];while(w&&w.classList.contains("pu"))w=w[side];return w;};
+  marks.map(m=>{const before=word(m.parentNode,"previousElementSibling"),w=before||word(m.parentNode,"nextElementSibling");
+    const a=w&&charRect(w.querySelector(".tx"),!!before),b=a&&charRect(m,!before);
+    return b&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=Math.min(a.height,b.height)/2&&a.bottom>b.bottom?[m,a.bottom-b.bottom]:null;}).forEach(x=>{if(x)x[0].style.marginTop=x[1]+"px";});
+}
+if(typeof MutationObserver!=="undefined")new MutationObserver(fitMarks).observe(document.documentElement,{childList:true,subtree:true});
+window.addEventListener("resize",fitMarks);
+document.addEventListener("toggle",fitMarks,true);
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",fitMarks);
 const TRAIL=/^[。、，,.!?！？：；:;」』”）)…]+$/,LEAD=/^[「『“（(]+$/;
 function sentHTML(l,s,hw){return `<div class="sent"><div class="sbody">${glossHTML(l,s.tokens,hw)}${S.settings.showEnglish&&s.english?`<p class="eng">${esc(s.english)}</p>`:""}</div><button class="play" data-a="${A(()=>say(spokenText(s),l))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`;}
 function builtinEx(l,w,hw){return `<div class="sent"><div class="sbody"><p class="ex" lang="${L[l].hl}">${hl(w.ex[0],hw||[w])}</p>${S.settings.showReading?`<p class="muted" style="margin:0 0 4px">${esc(w.ex[1])}</p>`:""}${S.settings.showEnglish?`<p class="eng">${esc(w.ex[2])}</p>`:""}</div><button class="play" data-a="${A(()=>say(w.ex[0],l))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`;}
