@@ -11,9 +11,9 @@ The owner says what they want. Agents plan, build, test, review, merge and check
 | 2. User story and screen design (only when a learner sees a difference) | `ux-designer` | Story, persona, acceptance criteria, screen description |
 | 3. Plan (anything that is not a small fix) | `planner` | Written plan with files and tests. For a new feature or a change to how a learner uses the app, the owner approves it first |
 | 4. Build on a branch, with tests | `ui-engineer`, `data-engineer`, `content-writer`; the orchestrator only for a small fix (CLAUDE.md section 13) | Every acceptance criterion has a test that fails without the change. A defect fix has a test that shows the defect |
-| 5. Local checks | `test-runner`; `screen-verifier` and `a11y-checker` for a screen; `content-checker` and `content-reviewer` for content; `security-reviewer` for sign-in, sync, database, `config.js`, `sw.js`, hooks or workflows | All pass |
+| 5. Local checks | `test-runner`; `screen-verifier` and `a11y-checker` for a screen; `content-checker` and `content-reviewer` for content; `security-reviewer` for every change outside `content/` and `docs/`; `docs-keeper` updates the docs in the same pull request (`/ship` step 2 has the order) | All pass |
 | 6. Draft pull request and first test run | `pr-watcher` | GitHub runs `test` once on the commit |
-| 7. Independent review | Mark the pull request ready (GitHub's automatic review then runs once). Then `code-reviewer`, which did not write the code | A verdict for one commit, recorded with `node tools/gh.js review` |
+| 7. Independent review | Mark the pull request ready (GitHub's automatic review then runs once). Then `code-reviewer`, which did not write the code, reviews the head commit (its first pass is in `/ship` step 2) | A verdict for one commit, recorded with `node tools/gh.js review` |
 | 8. Fixes | The builder | A new commit. Go back to step 5. A new commit needs new test runs and a new review |
 | 9. Merge | The orchestrator runs `node tools/gh.js merge <number> --yes`. No subagent merges | Refused unless every condition below holds |
 | 10. Live check | The same command (`tools/check-live.js`) | The published files equal the merged commit |
