@@ -25,11 +25,6 @@ module.exports = {
   /* Functions that are not screens of their own, or that need something the test cannot give. Give the reason. */
   skip: {
     screenVideo: "needs the YouTube player, which the tests block (no network); covered by tests/features.test.js with a fake player",
-    screenTalk: "AI conversation: AI_OFF is true, so the screen cannot be opened",
-    homeStories: "not used anywhere (old library section)",
-    homePod: "not used anywhere (old library section)",
-    homeTalk: "not used anywhere (old library section)",
-    homeReview: "not used anywhere (old library section)",
-    homeTrip: "not used anywhere (old library section)"
+    screenTalk: "AI conversation: AI_OFF is true, so the screen cannot be opened"
   }
 };

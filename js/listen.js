@@ -1,23 +1,8 @@
 "use strict";
-/* Language Steps: listen.js. Podcast, recap, saved words (My words), loop, text modes, Watch, player, video player.
+/* Language Steps: listen.js. Podcast, saved words (My words), text modes, Watch, player, video player.
    Files load in the order listed in js/loader.js (APP_FILES); they share one global scope. */
-/* ---------- Podcast, recommendations, recap ---------- */
-const EXT={
- ja:[{name:"Nihongo con Teppei for Beginners",url:"https://www.youtube.com/results?search_query=Nihongo+con+Teppei+for+beginners",note:"A free podcast in slow, simple Japanese."},
-     {name:"Learn Japanese Pod",url:"https://www.youtube.com/results?search_query=Learn+Japanese+Pod",note:"Beginner episodes tagged N5 and N4, at a slow pace."},
-     {name:"JapanesePod101",url:"https://www.youtube.com/results?search_query=JapanesePod101+absolute+beginner",note:"Short beginner audio lessons with English explanations."}],
- zh:[{name:"Coffee Break Chinese",url:"https://coffeebreaklanguages.com/coffeebreakchinese/",note:"A structured beginner course in episodes of 15 to 20 minutes."},
-     {name:"Mandarin Corner (beginner series)",url:"https://www.youtube.com/results?search_query=Mandarin+Corner+beginner",note:"Slow, clear Mandarin about everyday situations, such as ordering food and taking a taxi."},
-     {name:"ChinesePod",url:"https://www.youtube.com/results?search_query=ChinesePod+newbie",note:"Short beginner lessons. Episodes are free; the dialogue notes need a subscription."}]};
+/* ---------- Podcast ---------- */
 const SIT_MAP={1:3,2:1,3:4,4:6,5:0,6:7};
-let awayRecap=!!S.lastActive&&Date.now()-S.lastActive>6*3600e3;
-function recapWords(l){const all=allWords(l),last=(S[l].lastLesson||[]).map(w=>all.find(x=>x.w===w)).filter(Boolean);const out=[];last.concat(dueList(l)).forEach(w=>{if(!out.includes(w))out.push(w);});return out.slice(0,5);}
-function startRecap(){awayRecap=false;startReview(recapWords(S.lang),true);}
-function homePod(l,r){
-  const pd=S[l].podDone||{},ths=themes(l);
-  r.main=`<details class="card tint acc" data-k="in-pod" ${isOpen("in-pod",false)?"open":""}><summary>Podcast (about)</summary><p style="margin:0">One episode per theme. Each episode plays the new words, the story chapter (each line, then English) and 2 questions, like a radio show. Use it while walking or travelling.</p></details><div class="card"><ul class="units">${ths.map((t,i)=>{const c=t.words.filter(w=>isL(l,w)).length;return `${LV_START[l].includes(i)?`<li class="lvh"><span><strong>Level ${LV_START[l].indexOf(i)+1}</strong></span></li>`:""}<li><button class="rowbtn" data-a="${A(()=>openPod(i))}"><span><span aria-hidden="true">${pd[i]?STATUS.ok:STATUS.todo}</span> Episode ${i+1}: ${esc(t.title)}<br><span class="status">${pd[i]?"Listened":c?"Theme in progress":"Theme not started yet"}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`;}).join("")}</ul></div>
-  <div class="card"><h2>Podcasts outside this app</h2><ul class="units">${EXT[l].map(x=>`<li><span><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a><br><span class="small">${esc(x.note)}</span></span></li>`).join("")}</ul><p class="small muted" style="margin:8px 0 0">These links open outside this app. They were checked on 2 November 2026.</p></div>`;
-}
 const POD_PARTS=["Words","Story"];
 function podSegs(l,i){
   const t=themes(l)[i],ch=chapter(l,i),segs=[];
@@ -79,7 +64,7 @@ function screenPod(){
 }
 
 function speedHTML(){return `<div class="inline speed"><span class="small">${ico("speaker",18)} Speed</span>${[0.6,0.8,1,1.2,1.4].map(x=>`<button class="chip" aria-pressed="${S.settings.speed===x}" data-a="${A(()=>{S.settings.speed=x;save();if(view.s==="pod"&&view.playing){podStop(view);podPlay(view);}else render();})}">${x}×</button>`).join("")}</div>`;}
-/* ---------- Saved words (My words), loop, subtitles, watch, backup ---------- */
+/* ---------- Saved words (My words), subtitles, watch ---------- */
 const EMBED_OK=(()=>{try{return window.self===window.top;}catch(e){return false;}})();
 function savedList(l){return S[l].saved||(S[l].saved=[]);}
 function isSaved(l,w){return savedList(l).some(x=>x.w===w);}
@@ -102,19 +87,8 @@ function screenCards(){
   r.next=v.show?{label:"Choose an answer above",dis:true}:{label:"Show answer",fn:()=>{v.show=true;render();}};
   return r;
 }
-function myWordsCard(l){
-  const a=savedList(l),due=savedDue(l).length;
-  return `<div class="card"><h2>My words: ${a.length}</h2>${a.length?`<p class="small muted">Due now: ${due}. Tap “Practise my words” for flashcards.</p><button class="btn sec full" style="margin-bottom:8px" data-a="${A(openVocab)}">Open My words: search, filter and practise</button><ul class="units">${a.slice(0,40).map((x,i)=>`<li><span><span class="cjk2" lang="${L[l].hl}">${esc(x.w)}</span> <span class="muted">${esc(x.r)}</span><br><span class="status">${esc(x.m)}</span></span><button class="play" data-a="${A(()=>{a.splice(i,1);save();render();})}">Remove</button></li>`).join("")}</ul>${a.length>40?`<p class="small muted">Showing the newest 40 of ${a.length}.</p>`:""}`:`<p class="small muted" style="margin:0">No saved words yet. Tap a word in any sentence, then tap “Save word”.</p>`}</div>`;
-}
-function playLoop(s,l,i){
-  if(!("speechSynthesis" in window)){note("This browser cannot play speech audio.");return;}
-  speechSynthesis.cancel();const tok=++playTok,vs=voicesFor(l);
-  const go=()=>{if(tok!==playTok)return;const u=new SpeechSynthesisUtterance(spokenText(s));u.lang=L[l].code;if(vs[0])u.voice=vs[0];u.rate=0.9*S.settings.speed;u.onstart=()=>{if(tok===playTok&&i!=null)markLine(i);};u.onend=()=>{if(tok===playTok)setTimeout(go,800);};speechSynthesis.speak(u);};
-  go();
-}
 const SUBS=[["both","Both languages"],["target","Target only"],["none","No text"]];
 function subChips(){return `<div class="inline speed"><span class="small">Text</span>${SUBS.map(([k,t])=>`<button class="chip" aria-pressed="${S.settings.sub===k}" data-a="${A(()=>{S.settings.sub=k;save();render();})}">${t}</button>`).join("")}</div>`;}
-function storySentHTML(l,s){const m=S.settings.sub;if(m==="none")return `<p class="small muted" style="margin:0">Text hidden (listening only). Change it with Text above.</p>`;return glossHTML(l,s.tokens,[],m==="target")+(m==="both"&&S.settings.showEnglish&&s.english?`<p class="eng">${esc(s.english)}</p>`:"");}
 /* Watch */
 function ytId(u){const m=String(u).trim().match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null;}
 function homeWatch(l,r){
