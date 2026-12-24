@@ -357,7 +357,7 @@ function screenCasual(){
   }
   const done=!!casualDoneObj(l)[v.i];
   r.prog=`<div class="psub">${done?"Done":"Not done"} · lesson ${v.i+1} of ${casualList(l).length}</div>`;
-  r.main=uiCard(`<p style="margin:0">${esc(c.e)}</p>`)+c.p.map(x=>`<div class="card list">${tripLine(l,x.p,"Polite")+tripLine(l,x.c,"Casual ("+esc(x.who)+")")}</div>`).join("");
+  r.main=uiCard(`<p style="margin:0">${esc(c.e)}</p>`)+c.p.map(x=>`<div class="card list">${tripLine(l,x.p,"Polite")+tripLine(l,x.c,"Casual (to "+esc(x.who)+")")}</div>`).join("");
   r.next={label:"Practise this lesson",fn:()=>startCasualQuiz(v),dis:!c.p.length};
   return r;
 }

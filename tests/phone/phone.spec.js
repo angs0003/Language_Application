@@ -83,7 +83,7 @@ for (const lang of ["ja", "zh"]) {
     await page.locator(".lrow", { hasText: "Casual speech" }).click();
     await checkScreen(page, `${lang} Casual speech list`);
     await page.locator(".lrow", { hasText: "Fixture lesson" }).click();
-    await expect(page.locator("#main")).toContainText("Casual (a friend)");
+    await expect(page.locator("#main")).toContainText("Casual (to a friend)");
     // Word tokens (button.tk) are already below 44 px on other screens (see touch-baseline.json): only the new controls are measured.
     const sizes = await page.evaluate(() => [...document.querySelectorAll("#main button:not(.tk), #bbar button")].map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
     expect(sizes.length).toBeGreaterThanOrEqual(5);

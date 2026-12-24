@@ -28,7 +28,7 @@ const emoji = s => /\p{Extended_Pictographic}/u.test(s);
   check(M().includes("Talking to friends") && M().includes("0 of 1 done") && M().includes("4 pairs"), "the list shows the lesson and the count");
   designOk("list");
   click("Talking to friends");
-  check(W.eval("view.s") === "casual" && M().includes("With friends, people drop") && M().includes("Polite") && M().includes("Casual (a friend)"), "the lesson shows the explanation and both versions");
+  check(W.eval("view.s") === "casual" && M().includes("With friends, people drop") && M().includes("Polite") && M().includes("Casual (to a friend)"), "the lesson shows the explanation and both versions");
   check(d.querySelectorAll("#main .tk").length > 0 && d.querySelectorAll("#main .play").length === 8, "words are tappable and each version has a play button");
   designOk("lesson");
   check(d.getElementById("nextbtn").textContent === "Practise this lesson", "the primary action is Practise this lesson");
