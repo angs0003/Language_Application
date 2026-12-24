@@ -39,8 +39,7 @@ for (const lang of ["zh", "ja"]) {
     });
   }
 }
-test("a11y default colours are dark", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "Pixel 9 Pro", "runs once, on the Pixel 9 Pro project");
+test("a11y default colours are dark", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.addInitScript(() => { window.LS_HOME = "tabs"; });
   await page.route("**/config.js", r => r.fulfill({ contentType: "text/javascript", body: "window.LS_CONFIG={};" }));
