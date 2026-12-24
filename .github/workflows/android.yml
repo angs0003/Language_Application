@@ -38,6 +38,10 @@ jobs:
       - name: Tests on an emulator
         working-directory: android
         run: ci/emulator-test.sh ${{ matrix.api }}
+      # The pictures also go into the log, so that they can be read where the artifact cannot be downloaded.
+      - name: Widget pictures as text
+        if: always()
+        run: for f in android/screenshots/*.png; do if [ -f "$f" ]; then echo "PICTURE $(basename "$f") $(base64 -w0 "$f")"; fi; done
       - name: Keep the widget pictures and reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

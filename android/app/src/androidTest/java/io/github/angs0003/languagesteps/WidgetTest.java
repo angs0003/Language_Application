@@ -89,7 +89,7 @@ public class WidgetTest {
     }
 
     private void tap(int id) {
-        instrumentation.runOnMainSync(() -> assertTrue(draw(DeckStore.load(context), 320, 260).findViewById(id).performClick()));
+        instrumentation.runOnMainSync(() -> assertTrue(draw(DeckStore.load(context), 320, 280).findViewById(id).performClick()));
     }
 
     private String state() {
@@ -150,7 +150,7 @@ public class WidgetTest {
             for (int language = 0; language < 2; language++) {
                 for (int i = 0; i < deck.size(); i++) {
                     deck.reveal();
-                    View v = draw(deck, 250, 220);
+                    View v = draw(deck, 250, 250);
                     for (int id : new int[]{R.id.phrase, R.id.reading, R.id.meaning, R.id.back, R.id.listen, R.id.main_action, R.id.switch_language}) {
                         TextView t = v.findViewById(id);
                         if (isCut(t)) cut.add(deck.lang() + " " + (i + 1) + ": " + context.getResources().getResourceEntryName(id) + " “" + t.getText() + "”");
@@ -180,11 +180,11 @@ public class WidgetTest {
             Deck deck = DeckStore.load(context);
             if (!deck.lang().equals(lang)) deck.switchLanguage();
             DeckStore.save(context, deck);
-            picture(mode + "-" + lang + "-1-phrase", 320, 260);
+            picture(mode + "-" + lang + "-1-phrase", 320, 280);
             deck.reveal();
             DeckStore.save(context, deck);
-            picture(mode + "-" + lang + "-2-meaning", 320, 260);
-            picture(mode + "-" + lang + "-3-smallest", 250, 220);
+            picture(mode + "-" + lang + "-2-meaning", 320, 280);
+            picture(mode + "-" + lang + "-3-smallest", 250, 250);
         }
         instrumentation.runOnMainSync(() -> assertNotNull(activity.findViewById(R.id.add_widget)));
     }
