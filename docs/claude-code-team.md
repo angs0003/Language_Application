@@ -51,7 +51,7 @@ Improvement commands:
 | `test-runner` | Runs tests and lint, explains failures (lint warnings only as a count) | nothing |
 | `pr-watcher` | Pushes the branch, opens a pull request with `tools/gh.js` (draft, or ready when you ask for ready), reports the checks (haiku); never merges | `tmp/pr-body.md` only |
 | `coach` | Improves the team setup from evidence (retrospectives) | `CLAUDE.md`, `.claude/`, `docs/decisions/`, new test checks |
-| `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` | nothing (read-only) |
+| `security-reviewer` | Secrets, database rules, scripts, sign-in redirect; runs inside `/release` and `/ship` | nothing (read-only) |
 | `video-curator` | Finds and checks YouTube videos against fixed rules and writes the entry text; the content-writer adds approved ones | nothing (read-only) |
 | `data-engineer` | Tables, security rules, progress sync, sync tests | `supabase.sql`, `js/sync.js`, `js/content-rows.js`, `tests/sync.test.js`, `normalize()` |
 

@@ -90,7 +90,7 @@ Commands (`.claude/commands/`): `/add-part`, `/check-content`, `/design-check`, 
 `/retro`, `/maintain`, `/ux-review`, `/content-report` (local only), `/content-gaps` (safe for public logs), `/ship` (pull request, CI, merge after the owner says so, cleanup),
 `/shot` (screenshots of any screen at the phone sizes).
 Subagents (`.claude/agents/`, 16, each with a `model:` line: opus for `planner`, `researcher`, `coach`, `content-reviewer`; haiku for `test-runner`, `pr-watcher`, `content-checker`, `a11y-checker`, `dep-scanner`; sonnet for the rest): `planner` (read-only; writes the plan before any change), `researcher` (web research with sources; writes only `docs/research/`), `content-writer`, `content-checker` (runs the automatic content checks), `content-reviewer` (naturalness and consistency on a sample, at most 2 rounds), `screen-verifier` (screenshots against the design rules), `a11y-checker` (axe accessibility check on every screen), `dep-scanner` (outdated and vulnerable dependencies), `docs-keeper` (the only agent that edits CLAUDE.md and shared docs, from notes in `tmp/doc-notes/`),
-`ui-engineer`, `test-runner`, `pr-watcher` (opens a pull request (draft unless the owner asks for ready) and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release`), `video-curator`
+`ui-engineer`, `test-runner`, `pr-watcher` (opens a pull request (draft unless the owner asks for ready) and reports checks; never merges), `coach`, `security-reviewer` (runs inside `/release` and `/ship`), `video-curator`
 (checks videos and writes the VIDS entry text; read-only, the content-writer adds approved entries), `data-engineer` (owns supabase.sql, js/sync.js, normalize() defaults and the sync tests).
 Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): the content validator runs after edits to a content part (`content/parts/*.js`) or `content/manifest.js`.
 Safety rails (tested in `tests/hooks.test.js`): `guard-release.js` blocks a push to `main` or `master` (also by refspec, behind git options such as `git -C`, inside `bash -c`, `sh -c`, `eval` or `$(...)`,
@@ -133,6 +133,7 @@ The repository is public: every Actions log, comment and pull request is public.
    The pull request description lists the changes in numbered points and contains `Closes #N`.
 4. **Never:** push to `main`, run `npm run upload`, change `CACHE`, edit `.github/workflows/` or `.claude/settings.json`
    unless the issue names the file, read the database, or print environment variables.
+   No run in GitHub Actions merges a pull request.
 5. **Reports** (monthly runs, reviews) change no files. The owner acts on them with `@claude do items N and M`.
 6. **Work queue labels** (`queue-labels.yml`, no AI, labels only): an issue with `@claude` gets `needs-plan`; the planner's comment sets `plan-posted`; the owner's `@claude approved` sets `approved`; a pull request with `Closes #N` sets `pr-open`. `needs-owner` (a decision is needed) and `size:small` (no plan needed) are set by hand. Monthly reports run on Sonnet.
 7. **Personal data** (learning progress) is never read in GitHub Actions. `/content-report` runs only on the owner's computer.
