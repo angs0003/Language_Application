@@ -24,7 +24,8 @@ Moved from CLAUDE.md section 5 (features are in docs/features/).
 - `word_progress(user_id, lang, word, box, due, saved, reading, meaning, sentence, source, saved_box, saved_due, saved_at, lapses, saved_lapses, updated_at)`.
 - `activity(user_id, lang, kind, key, done_at)`: kinds `chapter`, `trip`, `trip_open`, `podcast`, `grammar`.
 - `user_settings(user_id, data, updated_at)`: settings plus per-language details (placed, gi, lc, lst, hist, lastLesson, videos).
-- Row-level security: each user reads and writes only their own progress rows.
+- `coach_notes(id, user_id, lang, kind, text, created_at)`: practice notes from the Claude connector (docs/features/claude-connector.md).
+- Row-level security: each user reads and writes only their own progress rows. A sign-in with a `client_id` (Claude) cannot change or delete rows.
 
 ### Progress sync (js/sync.js)
 - The in-memory state `S` is the working model (also saved in `localStorage` key `language-steps-v1`).

@@ -106,5 +106,37 @@ alter table public.user_lines enable row level security;
 drop policy if exists "own lines" on public.user_lines;
 create policy "own lines" on public.user_lines for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- 6. Claude connector (docs/features/claude-connector.md). Claude signs in as the user through OAuth and uses
+--    the function supabase/functions/language-steps.
+create table if not exists public.coach_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  lang text not null check (lang in ('zh', 'ja')),
+  kind text not null check (kind in ('note', 'recommendation')),
+  text text not null check (char_length(text) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists coach_notes_newest on public.coach_notes (user_id, lang, created_at desc);
+alter table public.coach_notes enable row level security;
+drop policy if exists "own notes" on public.coach_notes;
+create policy "own notes" on public.coach_notes for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+--    Limits for a sign-in that came through OAuth (its token has a client_id; the app's own sign-in has none).
+--    It can read, add new words and add notes. It cannot change or delete any row.
+--    "as restrictive" means: this rule applies in addition to the "own ..." rules above. A new table needs the same rules.
+do $$
+declare t text; a text;
+begin
+  foreach t in array array['word_progress', 'activity', 'user_settings', 'user_lines', 'coach_notes'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    foreach a in array array['insert', 'update', 'delete'] loop
+      execute format('drop policy if exists %I on public.%I', 'no oauth ' || a, t);
+      if a = 'insert' and t in ('word_progress', 'coach_notes') then continue; end if;
+      execute format('create policy %I on public.%I as restrictive for %s to authenticated %s ((auth.jwt() ->> ''client_id'') is null)',
+        'no oauth ' || a, t, a, case when a = 'insert' then 'with check' else 'using' end);
+    end loop;
+  end loop;
+end $$;
+
 -- Remove the table from the first version of this app, if it exists.
 drop table if exists public.progress;
