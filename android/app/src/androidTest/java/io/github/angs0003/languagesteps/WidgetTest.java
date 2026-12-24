@@ -130,6 +130,19 @@ public class WidgetTest {
     }
 
     @Test
+    public void listenOpensTheSpeaker() {
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(SpeakActivity.class.getName(), null, false);
+        tap(R.id.listen);
+        Activity speaker = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
+        assertNotNull("Listen did not start the speaker screen", speaker);
+        // Time for the speech engine to answer; a crash here fails the run.
+        SystemClock.sleep(3_000);
+        speaker.finish();
+        instrumentation.removeMonitor(monitor);
+        waitFor("ja 0 false");
+    }
+
+    @Test
     public void noPhraseIsCutOffAtTheSmallestSize() {
         List<String> cut = new ArrayList<>();
         instrumentation.runOnMainSync(() -> {

@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -38,7 +40,8 @@ public class SpeakActivity extends Activity implements TextToSpeech.OnInitListen
 
     @Override
     public void onInit(int status) {
-        runOnUiThread(() -> speak(status));
+        // Always later: with no speech engine this is called inside the constructor, before the field tts has a value.
+        new Handler(Looper.getMainLooper()).post(() -> speak(status));
     }
 
     private void speak(int status) {

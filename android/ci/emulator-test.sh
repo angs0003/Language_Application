@@ -10,9 +10,13 @@ TOOLS="$SDK/cmdline-tools/latest/bin"
 
 yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
 "$TOOLS/sdkmanager" --install "platform-tools" "emulator" "$IMAGE" > /dev/null
+# avdmanager and the emulator must use the same folder for virtual devices.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$TOOLS/avdmanager" create avd --force --name test --package "$IMAGE" --device "pixel_6"
 "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 ADB="$SDK/platform-tools/adb"
+trap 'echo "--- last lines of the emulator log"; tail -40 emulator.log' ERR
 timeout 300 "$ADB" wait-for-device
 timeout 420 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 5; done"
 "$ADB" shell input keyevent 82
