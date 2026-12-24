@@ -149,7 +149,7 @@ function downloadData(){
     setTimeout(()=>URL.revokeObjectURL(url),6e4);/* Safari reads the file after the click, so the address stays valid for one minute */
     const a=document.createElement("a");a.href=url;a.download=name;a.click();
     view.dataMsg=`The file was made: ${name}`;
-  }catch(e){view.dataMsg="The file was not made. The browser reported: "+(e&&e.message||e);}
+  }catch(e){view.dataMsg="The file was not made. Your progress was not changed.";}
   render();
 }
 function dataCard(){

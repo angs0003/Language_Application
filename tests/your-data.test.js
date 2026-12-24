@@ -1,5 +1,6 @@
 /* Settings > Your data (docs/features/your-data.md): the content and the name of the file, no sign-in data, nothing changed or sent,
    and the line of text after the tap. Run: node tests/your-data.test.js */
+process.env.TZ = "Asia/Tokyo"; // a time zone ahead of UTC, so that a file name with the UTC date fails the test
 const { mockDB, makeDom, wait, ready, tools } = require("./helpers");
 const loadContent = require("../tools/load-content");
 const { buildRows } = require("../js/content-rows");
@@ -21,16 +22,18 @@ const check = (ok, msg) => { if (!ok) failures.push(msg); else console.log("ok:"
   check(card().querySelector("button").className.includes("sec"), "the button is a secondary button");
   check(!card().querySelector("[role=status]"), "no line of text before the tap");
 
+  await wait(1700); // let an earlier save() reach the simulated database, so that a later change can only come from the tap
+  const state = () => W.eval("JSON.stringify(S)"), device = () => JSON.stringify({ ...W.localStorage }), tables = () => JSON.stringify(store.tables);
+  const before = [state(), device(), tables()];
+
   // The browser cannot make the file (jsdom has no URL.createObjectURL): the line says so.
   click("Download my data");
-  check(card().querySelector("[role=status]").textContent.startsWith("The file was not made. The browser reported: "), "a failure is reported in one line");
+  check(card().querySelector("[role=status]").textContent === "The file was not made. Your progress was not changed.", "a failure is reported in one line");
 
   W.eval(`window.made=[];window.clicked=[];
     URL.createObjectURL=b=>{made.push(b);return "blob:test";};URL.revokeObjectURL=()=>{};
     HTMLAnchorElement.prototype.click=function(){clicked.push([this.href,this.download]);};`);
-  await wait(1700); // let an earlier save() reach the simulated database, so that a later change can only come from the tap
-  const state = () => W.eval("JSON.stringify(S)"), device = () => JSON.stringify({ ...W.localStorage }), tables = () => JSON.stringify(store.tables);
-  const before = [state(), device(), tables()];
+  check(state() === before[0], "a failed tap does not change the progress");
   click("Download my data");
   check(W.eval("made.length===1&&clicked.length===1&&clicked[0][0]==='blob:test'"), "one tap makes one file");
   const text = await new Promise(res => { const r = new W.FileReader(); r.onload = () => res(r.result); r.readAsText(W.eval("made[0]")); });
