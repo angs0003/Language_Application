@@ -1,0 +1,3 @@
+# Settings for the Supabase command line tool. The live project uses the same values (docs/features/claude-connector.md).
+[functions.language-steps]
+verify_jwt = false
