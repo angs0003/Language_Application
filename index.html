@@ -152,6 +152,9 @@ input[type=text]:focus{border-color:var(--acc);outline:none}
 .units li>.status:last-child{white-space:normal;text-align:right;max-width:50%}
 .units li>span:first-child{min-width:0;overflow-wrap:anywhere}
 .status.cur{color:var(--acc);font-weight:700}
+/* My words: text and buttons side by side, the source line below both. */
+.units li.vword{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+.units li.vword>.status{grid-column:1/-1;text-align:left;max-width:none;overflow-wrap:anywhere}
 .toggle{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .toggle:first-of-type{border-top:0}
 .toggle input{width:22px;height:22px;margin-top:2px;accent-color:var(--acc);flex:none}
