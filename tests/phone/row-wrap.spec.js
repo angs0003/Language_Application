@@ -1,6 +1,7 @@
 /* Rows with a text column and a status or a button, and the kanji card, measured on the screen: a long meaning or title wraps. No screen scrolls sideways, the play button stays
    on the screen, no English word is split while it fits its column, and a short status text stays on one line while it fits. Both languages, both phones (the
-   Playwright projects) and a width of 320 px. Every theme is opened: the screen registry opens only the first one. */
+   Playwright projects) and a width of 320 px. Every theme is opened: the screen registry opens only the first one. On My words the source line lies below the
+   text and the buttons and uses the full row. */
 const { test, expect } = require("@playwright/test");
 
 async function openApp(page, lang) {
@@ -17,7 +18,7 @@ async function openApp(page, lang) {
 
 /* Adds window.rows: rows.measure(where) checks the screen that is shown now. */
 const addMeasure = (page, width) => page.evaluate(vw => {
-  const out = window.rows = { bad: [], texts: 0, plays: 0, removes: 0, tallest: 0, tallestAt: "" };
+  const out = window.rows = { bad: [], texts: 0, plays: 0, removes: 0, sources: 0, bare: 0, tallest: 0, tallestAt: "" };
   const lineCount = rects => {
     const tops = [];
     for (const r of rects) if (r.width > 0.5 && !tops.some(t => Math.abs(t - r.top) < r.height / 2)) tops.push(r.top);
@@ -36,8 +37,41 @@ const addMeasure = (page, width) => page.evaluate(vw => {
   /* The width the text column of a row can have: the row without its other parts and the gaps. It does not use the measured width of the column itself. */
   const column = (row, holder) => {
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0, style = getComputedStyle(row);
-    const others = [...row.children].filter(c => c !== holder);
+    /* On My words the source line has its own line below, so it takes no width from the text. */
+    const others = [...row.children].filter(c => c !== holder && !c.matches("#vlist li>.status"));
     return row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - others.reduce((s, c) => s + c.getBoundingClientRect().width + gap, 0);
+  };
+  /* A My words row: text on the left, the buttons beside it, then the source line below both, from the left edge, with the full row to use. A row with no
+     source that is not due has no third line. The DOM order is the order on the screen: text, buttons, source line. */
+  const myWord = (li, holder, bad) => {
+    const style = getComputedStyle(li), box = li.getBoundingClientRect();
+    const left = box.left + parseFloat(style.paddingLeft), right = box.right - parseFloat(style.paddingRight);
+    const text = holder.getBoundingClientRect(), buttons = [...li.querySelectorAll(".play")].map(b => b.getBoundingClientRect());
+    const word = holder.querySelector(".cjk2").textContent;
+    for (const b of buttons) if (b.left < text.right - 0.5 || b.top >= text.bottom || b.bottom <= text.top) bad(`${word}: a button is not beside the text`);
+    const st = li.querySelector(".status");
+    if (!st || !st.textContent.trim()) {
+      out.bare++;
+      const content = Math.max(text.height, ...buttons.map(b => b.height));
+      const used = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+      if (used > content + 1) bad(`${word}: a row without a source has an empty line (${Math.round(used)} px for ${Math.round(content)} px of content)`);
+      return;
+    }
+    out.sources++;
+    if (st.parentElement !== li || li.lastElementChild !== st) { bad(`${word}: the source line is not the last part of the row`); }
+    const s = st.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(st);
+    const lines = [...range.getClientRects()].filter(r => r.width > 0.5);
+    if (Math.abs(Math.min(...lines.map(r => r.left)) - left) > 1) bad(`${word}: the source line does not start at the left edge of the row`);
+    if (s.width < right - left - 1) bad(`${word}: the source line may use ${Math.round(s.width)} of ${Math.round(right - left)} px`);
+    if (lines.some(r => r.right > right + 0.5)) bad(`${word}: the source line goes past the row`);
+    if (s.top < text.bottom - 0.5 || buttons.some(b => s.top < b.bottom - 0.5)) bad(`${word}: the source line is not below the meaning and the buttons`);
+    nodes(st).forEach(n => {
+      for (const m of n.data.matchAll(UNIT)) {
+        const rects = rangeOf(n, m.index, m.index + m[0].length), own = rects.reduce((sum, r) => sum + r.width, 0);
+        out.texts++;
+        if (lineCount(rects) > 1 && own <= right - left - 1) bad(`the word “${m[0]}” is split although it fits the row (${Math.round(own)} of ${Math.round(right - left)} px)`);
+      }
+    });
   };
   out.measure = where => {
     const bad = text => out.bad.push(`${where}: ${text}`);
@@ -65,6 +99,7 @@ const addMeasure = (page, width) => page.evaluate(vw => {
       }
       const height = li.getBoundingClientRect().height;
       if (height > out.tallest) { out.tallest = Math.round(height); out.tallestAt = where; }
+      if (li.closest("#vlist")) myWord(li, holder, bad);
       /* The play button of a row, and on My words the play and Remove buttons inside .inline. */
       li.querySelectorAll(":scope>.play, :scope>.inline>.play").forEach(button => {
         const b = button.getBoundingClientRect(), name = button.textContent.trim() === "Remove" ? "Remove" : "play";
@@ -92,7 +127,8 @@ const addMeasure = (page, width) => page.evaluate(vw => {
         li.appendChild(one);
         const own = one.getBoundingClientRect().width;
         one.remove();
-        const space = st.parentElement === li ? li.clientWidth / 2 : room; // a status at the end of a row may use half of it
+        /* A status at the end of a row may use half of it; on My words the source line may use all of it. */
+        const space = li.closest("#vlist") ? li.clientWidth : st.parentElement === li ? li.clientWidth / 2 : room;
         if (own <= space - 1) bad(`“${text}” is on more than one line although it fits (${Math.round(own)} of ${Math.round(space)} px)`);
       });
     });
@@ -106,7 +142,9 @@ const SCREENS = {
   "Theme page, long unbroken word": "{const w=themes(S.lang)[0].words[0],old=[w.w,w.m],long='Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch';w.w=long;w.m=long;openTheme(0);await 0;rows.measure('theme 1 with a long word');if(document.querySelector('#main .rowbtn').textContent.split(long).length!==3)rows.bad.push('the long word is not on the page');[w.w,w.m]=old;}",
   "All themes": "{themes(S.lang).forEach(t=>(t.words||[]).slice(0,3).forEach(w=>{S[S.lang].srs[w.w]={b:1,d:Date.now()+1e9,u:Date.now()};}));openSub('themes');for(let lv=1;lv<=LEVELS[S.lang].length;lv++){view.lvl=lv;render();await 0;rows.measure('All themes, level '+lv);}}",
   "Grammar guide": "openSub('grammar');await 0;rows.measure('Grammar guide');",
-  "My words": "{const all=themes(S.lang).flatMap(t=>t.words||[]).sort((a,b)=>b.m.length-a.m.length).slice(0,30);S[S.lang].saved=all.map((w,i)=>({w:w.w,r:w.r,m:w.m,s:'',src:i%2?'Theme 1':'Video: A very long video title about taking the night train from the city to the mountains, part two',b:0,d:0,t:Date.now(),u:Date.now(),tk:null}));openVocab();await 0;rows.measure('My words');const box=document.querySelector('#vsearch');box.value='e';box.dispatchEvent(new Event('input',{bubbles:true}));await 0;rows.measure('My words, search');}",
+  /* 30 words with the longest meanings. Their sources take turns: a long video title, a theme name, none and not due, none and due. The search then hides the
+     other rows. The last row has a video title of one unbroken word. */
+  "My words": "{const all=themes(S.lang).flatMap(t=>t.words||[]).sort((a,b)=>b.m.length-a.m.length).slice(0,30);const src=['Video: A very long video title about taking the night train from the city to the mountains, part two','Theme 1','',''];S[S.lang].saved=all.map((w,i)=>({w:w.w,r:w.r,m:w.m,s:'',src:src[i%4],b:0,d:i%4===2?Date.now()+1e9:0,t:Date.now(),u:Date.now(),tk:null}));S[S.lang].saved[29].src='Video: '+'Llanfairpwllgwyngyll'.repeat(4);openVocab();await 0;rows.measure('My words');const box=document.querySelector('#vsearch');for(const q of ['e',all[0].w.toLowerCase()]){box.value=q;box.dispatchEvent(new Event('input',{bubbles:true}));await 0;if([...document.querySelectorAll('#vlist li')].some(li=>!!li.getClientRects().length!==li.dataset.s.includes(q)))rows.bad.push('the search for '+q+' does not show exactly the matching words');rows.measure('My words, search '+q);}}",
   "Lesson: summary": "for(let i=0;i<themes(S.lang).length;i++){const t=themes(S.lang)[i];if(!t.words)continue;startLesson(t.words,t.title,true);view.quiz.forEach((q,j)=>{q.answered=true;q.correct=!!(j%2);});view.step=5;view.i=0;render();await 0;rows.measure('Lesson summary, theme '+(i+1));}"
 };
 /* Japanese only. */
@@ -131,6 +169,8 @@ for (const lang of ["ja", "zh"]) for (const narrow of [false, true]) {
     }
     expect(await page.evaluate(() => rows.plays), "play buttons measured").toBeGreaterThan(100);
     expect(await page.evaluate(() => rows.removes), "Remove buttons of My words measured").toBeGreaterThan(0);
+    expect(await page.evaluate(() => rows.sources), "source lines of My words measured").toBeGreaterThan(0);
+    expect(await page.evaluate(() => rows.bare), "My words rows without a source measured").toBeGreaterThan(0);
     expect(errors, "script errors").toEqual([]);
   });
 }
