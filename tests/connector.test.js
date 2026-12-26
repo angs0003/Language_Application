@@ -9,10 +9,13 @@ const URL_ = "https://example.supabase.co", NOW = Date.parse("2026-12-24T00:00:0
 const row = (word, over) => ({ user_id: "u1", lang: "zh", word, box: 1, due: "2026-12-01T00:00:00+00:00", saved: false, reading: "", meaning: "", saved_box: 0, saved_due: null, saved_at: null, lapses: 0, saved_lapses: 0, updated_at: "2026-12-01T00:00:00+00:00", ...over });
 const tables = { word_progress: [row("水", { lapses: 3 }), row("茶", { box: 5, due: "2027-02-01T00:00:00+00:00" })], activity: [{ kind: "chapter", key: "1" }], coach_notes: [] };
 const calls = [];
+const PHR = { "请给我水。": { b: 1, d: NOW - 1, u: NOW - 1000, lp: 2 }, "谢谢。": { b: 5, d: NOW + 9e8, u: NOW } };
+let travelData = { zh: { phr: PHR, today: { d: "2026-12-24", items: [1, 2, 3], ans: [true, null] } }, ja: { phr: null, today: null } };
 async function fakeFetch(url, init = {}) {
   const u = new URL(url), method = init.method || "GET", auth = init.headers.authorization;
   calls.push({ method, url: u.pathname + u.search });
   if (u.pathname === "/auth/v1/user") return auth === "Bearer good" ? new Response('{"id":"u1"}') : new Response("{}", { status: 401 });
+  if (u.pathname === "/rest/v1/rpc/connector_travel") return travelData ? new Response(JSON.stringify(travelData)) : new Response("{}", { status: 404 });
   const table = u.pathname.replace("/rest/v1/", "");
   if (method === "POST") {
     const rows = [].concat(JSON.parse(init.body));
@@ -50,11 +53,21 @@ async function fakeFetch(url, init = {}) {
   const unknown = await (await post({ jsonrpc: "2.0", id: 2, method: "server/discover" })).json();
   ok(unknown.error.code === -32601, "an unknown method gets the error code -32601");
   const names = (await (await post({ jsonrpc: "2.0", id: 3, method: "tools/list" })).json()).result.tools.map(t => t.name);
-  ok(names.join() === "get_progress,list_words,check_words,add_words,save_note,list_notes", "tool list");
+  ok(names.join() === "get_progress,list_words,list_travel_phrases,check_words,add_words,save_note,list_notes", "tool list");
 
   const p = (await call("get_progress", { language: "chinese" })).data;
   ok(p.words === 2 && p.words_due_now === 1 && p.words_strong === 1 && p.words_answered_wrong === 1 && p.finished_items.chapter === 1, "get_progress counts the words");
   ok((await call("list_words", { language: "chinese", filter: "difficult" })).data.words[0].word === "水", "list_words difficult");
+  const tp = p.travel_phrases;
+  ok(tp.practised === 2 && tp.due_now === 1 && tp.strong === 1 && tp.answered_wrong === 1 && p.todays_list.answered_correct === 1 && p.todays_list.answered_wrong === 1, "get_progress counts the travel phrases and today's list");
+  const hard = (await call("list_travel_phrases", { language: "chinese", filter: "difficult" })).data;
+  ok(hard.total === 1 && hard.phrases[0].phrase === "请给我水。" && hard.phrases[0].wrong === 2, "list_travel_phrases difficult");
+  ok((await call("get_progress", { language: "japanese" })).data.travel_phrases.practised === 0, "a language without phrase progress gives 0");
+  travelData = null;
+  const without = (await call("get_progress", { language: "chinese" })).data;
+  ok(without.words === 2 && without.travel_phrases === "could not be read", "get_progress still works when phrase progress cannot be read");
+  ok((await call("list_travel_phrases", { language: "chinese", filter: "due" })).error, "list_travel_phrases says when it cannot read");
+
   const c = (await call("check_words", { language: "chinese", words: ["水", "火"] })).data.words;
   ok(c[0].in_progress && !c[1].in_progress, "check_words");
 
@@ -64,7 +77,7 @@ async function fakeFetch(url, init = {}) {
   ok(added.added.join() === "火" && added.already_in_progress.join() === "水" && JSON.stringify(tables.word_progress[0]) === before, "add_words adds new words and changes no existing word");
   const fire = tables.word_progress.find(r => r.word === "火");
   ok(fire.user_id === "u1" && fire.saved && fire.updated_at === ADDED_AT && fire.sentence === "这是火。", "the added word belongs to the signed-in user and has the old update time");
-  ok(calls.every(x => x.method === "GET" || x.method === "POST"), "the connector sends no change and no delete request");
+  ok(calls.every(x => x.method === "GET" || (x.method === "POST" && /^\/(auth|rest\/v1\/(word_progress|coach_notes|rpc\/connector_travel))/.test(x.url))), "the connector sends no change and no delete request");
   ok((await call("add_words", { language: "chinese", words: [w("土", "")] })).error, "a word without an example is refused");
   ok((await call("add_words", { language: "chinese", words: [w("constructor", "x。")] })).error, "a word of Latin letters only is refused");
   ok((await call("save_note", { language: "french", kind: "note", text: "x" })).error, "another language is refused");
@@ -78,6 +91,9 @@ async function fakeFetch(url, init = {}) {
   ok(["lang in ('zh', 'ja')", "position('|' in word) = 0", "word !~ '^[A-Za-z_]+$'", "box = 0", "due is null", "saved_box = 0", "lapses = 0", "source = 'Claude'", "updated_at = timestamptz '1970-01-02 00:00:00+00'"].every(x => insert.includes(x)), "database rules: a word added by Claude has no review history and the old update time");
   ok(["user_settings", "user_lines"].every(t => sql.includes(`create policy "no oauth read" on public.${t} as restrictive for select`)), "database rules: Claude cannot read settings or episode lines");
   ok(sql.includes("grant select, insert on public.coach_notes to authenticated;"), "database rules: the notes table is open to signed-in users, for reading and adding only");
+
+  const fn = (sql.match(/create or replace function public\.connector_travel\(\).*?\$\$;/) || [""])[0];
+  ok(fn.includes("stable security definer set search_path = ''") && fn.includes("where user_id = auth.uid()") && !/insert|update|delete/.test(fn) && sql.includes("revoke all on function public.connector_travel() from public, anon;") && !fn.includes(",today}'") && !fn.includes("'mis"), "database rules: the phrase function reads only the signed-in user's own row and is closed to visitors");
 
   /* The app: the added word appears in My words and is due; progress on the device wins over an added word. */
   const failures = [], app = makeDom({ failures });
