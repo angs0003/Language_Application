@@ -11,7 +11,7 @@ document.addEventListener("input",e=>{if(e.target.id==="vsearch"){const q=e.targ
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("callout")){const b=closeCallout();if(b&&document.contains(b))b.focus();return;}if(view.sheet){closeSheet();return;}}if(e.key==="Enter"&&e.target.id==="tin"&&view.q&&canCheck(view.q)){checkQ(view.q);render();}});
 
 function goHome(){try{playTok++;speechSynthesis.cancel();}catch(e){}const list=typeof listHome==="function"&&listHome()&&!tdFromTabs;/* an older ui.js from the offline cache has no list */if(list)libSec=null;view=list?{s:"today"}:libSec?{s:"lib",sec:libSec}:{s:"home"};noteText="";render();if(!list)window.scrollTo(0,0);}
-function setLang(l){S.lang=l;save();goHome();}
+function setLang(l){S.lang=l;S.settings.langChosen=Date.now();save();goHome();}/* only for a tap on a language control */
 /* System Back (the Android back gesture or button, the browser back button): while a screen that is not a tab screen is open, one history entry is pushed.
    Going back then fires popstate and runs the same Back as the bottom bar (or goes to the tab screen). On a tab screen there is no extra entry, so Back leaves the app. */
 /* Chrome skips history entries that a page adds without a tap, so one entry pushed inside the back handler is skipped by the next swipe and the app closes.
@@ -191,25 +191,57 @@ function cleanTok(a){if(!Array.isArray(a))return[];return a.filter(t=>Array.isAr
 function cleanSent(x){if(!x)return null;const tokens=cleanTok(x.tokens);if(!tokens.length)return null;return{tokens,english:String(x.english||"")};}
 const sentText=s=>s.tokens.map(t=>t[0]).join("");
 const PUNCT=/^[\s。、，,.!?！？：:；;「」『』“”"'（）()…·\-]+$/;
-/* grp: a word and the punctuation right after it stay together on one line (the full stop never sits alone). Not used for story lines (data-skip hides the first two children). */
-function glossHTML(l,tokens,hw,plain,grp){
+/* A line never starts with closing punctuation and never ends with opening punctuation: closing punctuation (TRAIL) stays in one group (.tkg) with the token
+   before it, opening punctuation (LEAD) with the token after it. The speaker name and colon of a story line (spkSkip) are not grouped: they must stay direct
+   children of .gl, because the story reader hides them with a child selector (index.html, data-skip). */
+function glossHTML(l,tokens,hw,plain){
   const set=new Set((hw||[]).map(w=>w.w));
   const one=t=>{
     if(PUNCT.test(t[0])||(!t[1]&&!t[2]))return `<span class="tk pu"><span class="tx" lang="${L[l].hl}">${esc(t[0])}</span></span>`;
     return `<button class="tk${set.has(t[0])?" hw":""}" data-a="${A(e=>openWord(l,t,tokens,e))}"><span class="tx" lang="${L[l].hl}">${(()=>{const f=furiFor(l,t);return f?`<ruby>${esc(t[0])}<rt>${esc(f)}</rt></ruby>`:esc(t[0]);})()}</span>${S.settings.gloss&&!plain?`<span class="tr">${esc(t[1])}</span><span class="tm">${esc(t[2])}</span>`:""}</button>`;};
-  const isPu=t=>PUNCT.test(t[0])||(!t[1]&&!t[2]);
-  if(!grp)return `<div class="gl">${tokens.map(one).join("")}</div>`;
-  let h="";
-  for(let i=0;i<tokens.length;i++){
-    if(isPu(tokens[i])){h+=one(tokens[i]);continue;}
-    let g=one(tokens[i]),n=0;
-    while(i+1<tokens.length&&isPu(tokens[i+1])&&TRAIL.test(tokens[i+1][0])){g+=one(tokens[++i]);n++;}
-    h+=n?`<span class="tkg">${g}</span>`:g;
+  const skip=spkSkip({tokens}),n=tokens.length;
+  let h=tokens.slice(0,skip).map(one).join("");
+  for(let i=skip;i<n;){
+    let g="",c=0;
+    const take=()=>{g+=one(tokens[i++]);c++;};
+    while(i<n&&LEAD.test(tokens[i][0]))take();
+    if(i<n)take();
+    while(i<n&&TRAIL.test(tokens[i][0]))take();
+    h+=c>1?`<span class="tkg">${g}</span>`:g;
   }
   return `<div class="gl">${h}</div>`;
 }
-const TRAIL=/^[。、，,.!?！？」』”）)…]+$/;
-function sentHTML(l,s,hw){return `<div class="sent"><div class="sbody">${glossHTML(l,s.tokens,hw,false,true)}${S.settings.showEnglish&&s.english?`<p class="eng">${esc(s.english)}</p>`:""}</div><button class="play" data-a="${A(()=>say(spokenText(s),l))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`;}
+/* Safari cannot break a word with furigana. When such a word is wider than the line, it gets a smaller font (not below 14 px), so that its mark stays
+   directly after it and nothing reaches over the edge. Other browsers break the word, so nothing changes there. */
+function fitWords(){
+  const tx=[...document.querySelectorAll(".gl .tk:not(.pu)>.tx")];
+  tx.forEach(x=>{if(x.style.fontSize)x.style.fontSize="";});
+  tx.forEach(x=>{const r=x.querySelector("ruby"),b=x.parentNode,gl=x.closest(".gl");if(!r||!gl.clientWidth||!b.clientWidth)return; // b.clientWidth is 0 for a hidden speaker name
+    const st=getComputedStyle(b),room=Math.min(gl.clientWidth,b.clientWidth)-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);
+    for(let n=0,w;n<3&&(w=r.getBoundingClientRect().width)>room+1;n++)x.style.fontSize=Math.max(14,Math.floor(parseFloat(getComputedStyle(x).fontSize)*room/w))+"px";});
+}
+/* A mark goes down to the line of its character when it is not there: the closing mark of a word that uses more than one line (beside the last character),
+   and in Safari a mark beside a word with furigana. CSS cannot do this when readings are shown under the word. Runs after every change of the page (before it
+   is painted), when the width changes, when a font arrives and when a section is opened. */
+function fitMarks(){
+  if(typeof Range==="undefined"||!Range.prototype.getClientRects)return; // no layout (tests without a browser)
+  fitWords();
+  const marks=[...document.querySelectorAll(".tkg>.tk.pu>.tx")];
+  marks.forEach(m=>{if(m.style.marginTop)m.style.marginTop="";});
+  /* the box of the first or last character of el, without the furigana */
+  const charRect=(el,last)=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest("rt")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+    let t=null,n;while((n=w.nextNode())){t=n;if(!last)break;}if(!t)return null;const r=document.createRange(),i=last?t.length-1:0;r.setStart(t,i);r.setEnd(t,i+1);return r.getClientRects()[0]||null;};
+  const word=(el,side)=>{let w=el[side];while(w&&w.classList.contains("pu"))w=w[side];return w;};
+  marks.map(m=>{const before=word(m.parentNode,"previousElementSibling"),w=before||word(m.parentNode,"nextElementSibling");
+    const a=w&&charRect(w.querySelector(".tx"),!!before),b=a&&charRect(m,!before);
+    return b&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=Math.min(a.height,b.height)/2&&a.bottom>b.bottom?[m,a.bottom-b.bottom]:null;}).forEach(x=>{if(x)x[0].style.marginTop=x[1]+"px";});
+}
+if(typeof MutationObserver!=="undefined")new MutationObserver(fitMarks).observe(document.documentElement,{childList:true,subtree:true});
+window.addEventListener("resize",fitMarks);
+document.addEventListener("toggle",fitMarks,true);
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",fitMarks);
+const TRAIL=/^[。、，,.!?！？：；:;」』”）)…]+$/,LEAD=/^[「『“（(]+$/;
+function sentHTML(l,s,hw){return `<div class="sent"><div class="sbody">${glossHTML(l,s.tokens,hw)}${S.settings.showEnglish&&s.english?`<p class="eng">${esc(s.english)}</p>`:""}</div><button class="play" data-a="${A(()=>say(spokenText(s),l))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`;}
 function builtinEx(l,w,hw){return `<div class="sent"><div class="sbody"><p class="ex" lang="${L[l].hl}">${hl(w.ex[0],hw||[w])}</p>${S.settings.showReading?`<p class="muted" style="margin:0 0 4px">${esc(w.ex[1])}</p>`:""}${S.settings.showEnglish?`<p class="eng">${esc(w.ex[2])}</p>`:""}</div><button class="play" data-a="${A(()=>say(w.ex[0],l))}" aria-label="Play audio" title="Play audio">${PLAY}</button></div>`;}
 function voicesFor(l){const c=L[l].code.toLowerCase();let v=voices.filter(x=>x.lang.replace("_","-").toLowerCase()===c);if(!v.length)v=voices.filter(x=>x.lang.toLowerCase().startsWith(l));return v;}
 /* Speaker lines: a story line starts with a name and a colon ("Ken ： good morning"). The name and colon are not spoken.
@@ -565,6 +597,10 @@ function startCard(){
   if(typeof TD_DEFAULT!=="string"||typeof listHome!=="function")return "";
   return uiCard(`<h2>Start screen</h2><p class="small muted">“One page” shows the list of today. “Tabs” shows Learn, Practise, Listen and Travel.</p>${uiSeg([["list","One page"],["tabs","Tabs"]],(S.settings.home||TD_DEFAULT),k=>{S.settings.home=k;if(k==="list")tdFromTabs=false;save();render();})}`);
 }
+/* "Colours": dark (default), light, or the setting of the phone (S.settings.colours, applied by lsColours in index.html). */
+function coloursCard(){
+  return uiCard(`<h2>Colours</h2><p class="small muted">“Same as the phone” uses the light or dark mode of this device.</p>${uiSeg([["dark","Dark"],["light","Light"],["phone","Same as the phone"]],S.settings.colours,k=>{S.settings.colours=k;save();render();})}`);
+}
 /* Device check lines about the offline copy of the lessons (window.LS_STORE is set in js/loader.js; absent when the content is bundled). */
 function storageLines(){
   const s=window.LS_STORE;if(!s)return `<p>Offline copy of the lessons: not used. The lessons are part of the app files.</p>`;
@@ -579,7 +615,7 @@ function screenSettings(){
   const vz=voiceFor("zh"),vj=voiceFor("ja");
   const reset=l=>view.reset===l?`<div class="confirm"><p><strong>Reset all ${L[l].name} progress?</strong> This deletes placement, learned words, review data and AI-created words for ${L[l].name}.</p><div class="inline"><button class="btn pri" data-a="${A(()=>{S[l]=blank();save();view.reset=null;render();})}">Reset ${L[l].name}</button><button class="btn sec" data-a="${A(()=>{view.reset=null;render();})}">Keep progress</button></div></div>`:`<button class="btn sec full" style="margin-bottom:10px" data-a="${A(()=>{view.reset=l;render();})}">Reset ${L[l].name} progress</button>`;
   return {row:"title",title:"Settings",prog:`<div class="ptext">Settings</div><div class="psub">Changes are saved immediately.</div>`,
-    main:`${startCard()}<div class="card"><h2>Display and audio</h2>${tg("showReading","Show pinyin and romaji","Shows the pronunciation guide under words and answer options.")}${tg("autoRead","Read words and sentences aloud","In a lesson, each new word and then its example sentence are read aloud when the word opens. In quizzes, the word or sentence of a question is read aloud when the question opens (not the missing-word questions). You can still tap the speaker button or any word.")}${tg("hlWord","Highlight the spoken word","Marks the word being spoken in stories, podcast episodes and conversations. Some voices do not report word positions. The highlight then follows an estimate and can be slightly early or late.")}${tg("gloss","Show word-by-word reading and meaning","Shows the reading and English meaning under each word in sentences. Tap a word to open its reference card.")}${tg("showEnglish","Show full English translation","Shows the English translation under each sentence.")}</div><div class="card"><h2>Furigana (Japanese)</h2>${[["fade","Fade as I learn kanji","Readings appear above kanji you have not learned yet."],["always","Always","Readings appear above every kanji."],["never","Never","No readings above kanji."]].map(([k,t,d])=>`<label class="toggle"><input type="radio" name="furi" ${(S.settings.furi||"fade")===k?"checked":""} data-a="${A(()=>{S.settings.furi=k;save();render();})}"><span><strong>${t}</strong><br><span class="small muted">${d}</span></span></label>`).join("")}</div><div class="card"><h2>Audio speed</h2><p class="small muted">Applies to all audio in the app.</p>${speedHTML()}${tg("speaking","Speaking questions","Includes questions where you say a word aloud.")}${tg("vib","Vibration","Short vibration on every tap. One vibration for a correct answer, three for an incorrect answer.")}${view.vibMsg?`<p class="small"><strong>${esc(view.vibMsg)}</strong></p>`:""}<button class="btn sec full" data-a="${A(()=>{let ok=false;try{ok=!!(navigator.vibrate&&navigator.vibrate(300));}catch(e){}view.vibMsg=ok?"Vibration request sent. If your phone did not vibrate, this view or this phone blocks vibration.":"This browser or this view does not support vibration.";render();})}">Test vibration</button></div>
+    main:`${startCard()}${coloursCard()}<div class="card"><h2>Display and audio</h2>${tg("showReading","Show pinyin and romaji","Shows the pronunciation guide under words and answer options.")}${tg("autoRead","Read words and sentences aloud","In a lesson, each new word and then its example sentence are read aloud when the word opens. In quizzes, the word or sentence of a question is read aloud when the question opens (not the missing-word questions). You can still tap the speaker button or any word.")}${tg("hlWord","Highlight the spoken word","Marks the word being spoken in stories, podcast episodes and conversations. Some voices do not report word positions. The highlight then follows an estimate and can be slightly early or late.")}${tg("gloss","Show word-by-word reading and meaning","Shows the reading and English meaning under each word in sentences. Tap a word to open its reference card.")}${tg("showEnglish","Show full English translation","Shows the English translation under each sentence.")}</div><div class="card"><h2>Furigana (Japanese)</h2>${[["fade","Fade as I learn kanji","Readings appear above kanji you have not learned yet."],["always","Always","Readings appear above every kanji."],["never","Never","No readings above kanji."]].map(([k,t,d])=>`<label class="toggle"><input type="radio" name="furi" ${(S.settings.furi||"fade")===k?"checked":""} data-a="${A(()=>{S.settings.furi=k;save();render();})}"><span><strong>${t}</strong><br><span class="small muted">${d}</span></span></label>`).join("")}</div><div class="card"><h2>Audio speed</h2><p class="small muted">Applies to all audio in the app.</p>${speedHTML()}${tg("speaking","Speaking questions","Includes questions where you say a word aloud.")}${tg("vib","Vibration","Short vibration on every tap. One vibration for a correct answer, three for an incorrect answer.")}${view.vibMsg?`<p class="small"><strong>${esc(view.vibMsg)}</strong></p>`:""}<button class="btn sec full" data-a="${A(()=>{let ok=false;try{ok=!!(navigator.vibrate&&navigator.vibrate(300));}catch(e){}view.vibMsg=ok?"Vibration request sent. If your phone did not vibrate, this view or this phone blocks vibration.":"This browser or this view does not support vibration.";render();})}">Test vibration</button></div>
     <div class="card"><h2>Lesson size</h2>${[5,10,15].map(n=>`<label class="toggle"><input type="radio" name="ls" ${st.size===n?"checked":""} data-a="${A(()=>{st.size=n;save();render();})}"><span><strong>${plural(n,"new word")} per lesson</strong><br><span class="small muted">About ${plural(n*2,"minute")}.</span></span></label>`).join("")}</div><div class="card"><h2>Speaking method</h2>${rd("recognize","Speech recognition","The app listens and checks the word automatically.",!!SR)}${rd("record","Record and compare","You record yourself, play both recordings, and mark yourself.",canRecord)}${rd("self","Listen and self-check","You play the audio, say the word, and mark yourself. No microphone is used.",true)}</div>
     <div class="card"><h2>Microphone test</h2><p class="small muted">This test shows whether this view can use the microphone and speech recognition. It uses the language of the selected tab.</p>${view.mic?`<ul class="small">${view.mic.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}<button class="btn sec full" data-a="${A(micTest)}">Run microphone test</button></div>
         ${accountCard()}${dataCard()}<div class="card"><h2>Credits</h2><p class="small" style="margin:0">Kanji stroke order: KanjiVG, by Ulrich Apel, licensed CC BY-SA 3.0. Kanji meanings and readings: KANJIDIC2, by the Electronic Dictionary Research and Development Group, licensed CC BY-SA 4.0.</p><p class="small" style="margin:8px 0 0">Japanese pitch accent: the Kanjium database. The pitch accent notation, verb particle data, phonetics, homonyms and other additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by Uros O. through his free database. Licensed CC BY-SA 4.0.</p></div><div class="card"><h2>Device check</h2><p>Chinese voice: ${vz?"found ("+esc(vz.name)+")":"not found. Audio may play in the wrong accent or not at all."}</p><p>Japanese voice: ${vj?"found ("+esc(vj.name)+")":"not found. Audio may play in the wrong accent or not at all."}</p><p>Progress is saved to your account.</p>${storageLines()}</div>

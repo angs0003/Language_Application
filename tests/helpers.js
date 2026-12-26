@@ -50,6 +50,7 @@ function makeDom({ db, failures, setup, url, files }) {
     w.scrollTo = () => {}; w.SpeechSynthesisUtterance = function (t) { this.text = t; };
     w.speechSynthesis = { speak(u) { setTimeout(() => u.onend && u.onend(), 1); }, cancel() {}, getVoices() { return []; } };
     w.LS_HOME = "tabs"; // the start screen is the tabs; a test of the list of today removes it in setup
+    w.LS_KEEP_LANG = true; // no date-based default, so the tests do not depend on the date of the run; tests/default-language.test.js removes it in setup
     if (db) w.supabase = { createClient: () => db };
     if (setup) setup(w);
   } });

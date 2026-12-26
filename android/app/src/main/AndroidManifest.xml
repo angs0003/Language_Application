@@ -31,6 +31,12 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Only the system may ask for the rows. -->
+        <service
+            android:name=".LinesService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <receiver
             android:name=".PhraseWidget"
             android:exported="false">

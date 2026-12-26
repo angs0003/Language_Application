@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For wide widgets (tablets): each row of the list holds two lines side by side. Only views that a RemoteViews may hold. The title, then the list, then the buttons near the thumb. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:includeFontPadding="false"
+        android:paddingBottom="3dp"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <GridView
+        android:id="@+id/lines"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:horizontalSpacing="6dp"
+        android:numColumns="1"
+        android:stretchMode="columnWidth"
+        android:verticalSpacing="3dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="4dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/back"
+            style="@style/WidgetButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="@string/back_arrow"
+            android:contentDescription="@string/back" 
+            android:textSize="22sp" />
+        <Button
+            android:id="@+id/next"
+            style="@style/WidgetButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:text="@string/next_arrow"
+            android:contentDescription="@string/next" 
+            android:textSize="22sp" />
+        <Button
+            android:id="@+id/switch_language"
+            style="@style/WidgetButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.2"
+            android:layout_marginStart="4dp" />
+        <Button
+            android:id="@+id/test"
+            style="@style/WidgetButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.2"
+            android:layout_marginStart="4dp" />
+        <Button
+            android:id="@+id/talk"
+            style="@style/WidgetButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.2"
+            android:layout_marginStart="4dp"
+            android:text="@string/talk" />
+    </LinearLayout>
+</LinearLayout>
