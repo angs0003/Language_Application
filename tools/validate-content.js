@@ -3,8 +3,8 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const src = require("./lib-content-files").readContent();
 const ctx = {}; vm.createContext(ctx);
-vm.runInContext(src + "\n;this.__={ZH,JA,GR,STORY_ZH,STORY_JA,TRIP_JA,TRIP_ZH,VIDS,CASUAL,ACCENT_JA:typeof ACCENT_JA===\"undefined\"?{}:ACCENT_JA};", ctx);
-const { ZH, JA, GR, STORY_ZH, STORY_JA, TRIP_JA, TRIP_ZH, VIDS, CASUAL, ACCENT_JA } = ctx.__;
+vm.runInContext(src + "\n;this.__={ZH,JA,GR,STORY_ZH,STORY_JA,TRIP_JA,TRIP_ZH,VIDS,CASUAL,BASICS,ACCENT_JA:typeof ACCENT_JA===\"undefined\"?{}:ACCENT_JA};", ctx);
+const { ZH, JA, GR, STORY_ZH, STORY_JA, TRIP_JA, TRIP_ZH, VIDS, CASUAL, BASICS, ACCENT_JA } = ctx.__;
 const { formMatcher } = require("./lib-known");
 const PUN = /^[\s。、，,.!?！？：:；;「」『』“”"'（）()…·\-]+$/;
 let errors = 0; const err = (...m) => { errors++; console.log("ERROR:", ...m); };
@@ -66,6 +66,15 @@ for (const [name, themes, width] of [["zh", ZH, 6], ["ja", JA, 7]]) {
     if (x.id && !/^[A-Za-z0-9_-]{11}$/.test(x.id)) err(name, "video", i + 1, "bad YouTube id");
     (x.transcript || []).forEach((ln, j) => { if (typeof ln.t !== "number") err(name, "video", i + 1, "transcript line", j + 1, "needs a start time t in seconds"); checkLine(`${name} video ${i + 1} transcript ${j + 1}`, ln.line); });
   });
+  /* "Chinese from zero": every sound word must split into syllables with tones in the app, so the pinyin needs its tone marks. */
+  const basicSeen = new Set();
+  (BASICS[name] || []).forEach((c, i) => {
+    const w = `${name} first lesson ${i + 1}`, item = x => Array.isArray(x) && x.length === 3 && x.every(y => typeof y === "string" && y);
+    if (!c || !c.t || !c.e || !Array.isArray(c.s) || c.s.length !== 4 || !c.s.every(item) || !c.g || !c.g.t || !c.g.e || !Array.isArray(c.g.l) || !c.g.l.length || !Array.isArray(c.w) || c.w.length < 2 || c.w.length > 3 || !c.w.every(item)) return err(w, "needs t, e, 4 sounds in s, a grammar pattern g {t, e, l} and 2 or 3 words in w");
+    c.s.forEach(x => { if (!/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(x[1])) err(w, "sound", x[0], "has no tone mark in its pinyin"); });
+    c.g.l.forEach((x, j) => checkLine(`${w} grammar ${j + 1}`, x));
+    c.w.forEach(x => { if (basicSeen.has(x[0])) err(w, "duplicate word", x[0]); basicSeen.add(x[0]); });
+  });
   (CASUAL[name] || []).forEach((c, i) => {
     const w = `${name} casual lesson ${i + 1}`;
     if (!c || typeof c.t !== "string" || !c.t || typeof c.e !== "string" || !c.e || !Array.isArray(c.p) || c.p.length < 4 || c.p.length > 6) return err(w, "needs t, e and 4 to 6 pairs in p");
@@ -104,7 +113,7 @@ if (errors) { console.log(`${errors} error(s).`); process.exit(1); } else consol
 {
   const loadContent = require("./load-content"), { buildRows, buildContent } = require("../js/content-rows");
   const G = loadContent(), back = buildContent(buildRows(G, "test"));
-  for (const k of ["ZH", "JA", "GR", "STORY_ZH", "STORY_JA", "TRIP_ZH", "TRIP_JA", "PARTS", "LEVELS", "VIDS", "KANJI_JA", "KANA", "TVREC", "CASUAL", "ACCENT_JA"])
+  for (const k of ["ZH", "JA", "GR", "STORY_ZH", "STORY_JA", "TRIP_ZH", "TRIP_JA", "PARTS", "LEVELS", "VIDS", "KANJI_JA", "KANA", "TVREC", "CASUAL", "BASICS", "ACCENT_JA"])
     if (JSON.stringify(G[k]) !== JSON.stringify(back[k])) { console.log("ERROR: database round trip changed", k); process.exitCode = 1; }
   if (!process.exitCode) console.log("Database round trip OK.");
 }

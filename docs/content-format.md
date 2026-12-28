@@ -40,6 +40,7 @@ The content is a set of plain scripts in `content/parts/`, loaded in the order o
 - **Casual lesson (in `CASUAL`, `{ja:[...], zh:[...]}`):** `{t:"Title", e:"Literal explanation.", p:[[politeSentence, casualSentence, "who you say the casual one to"], ...4 to 6 pairs]}`, sentence strings as above;
   the third field has no leading “to” (the app adds it), and the validator rejects one;
   the two sentences of a pair must differ. Append only.
+- **First lesson (in `BASICS`, `content/parts/basics.js`):** `{t, e, s:[4 of [word,pinyin,meaning]], g:{t,e,l:[sentence strings]}, w:[2 or 3 of [word,pinyin,meaning]]}`. The sound words need tone marks. Append only.
 - **Travel situation:** `{e, t, intro, facts[], hear[sentences], say[[polite, casual|null]], local[[word,reading,meaning,note]], etiq[], drill[[hearIdx, sayIdx]], role["h0","s0",...]}`.
 - Characters: Japanese story follows ゆい (Yui) in Tokyo with けん, 田中先生, 山田さん;
   Chinese story follows 小文 (Xiǎo Wén) in Beijing with 大明, 李老师, 王阿姨. Keep facts consistent
