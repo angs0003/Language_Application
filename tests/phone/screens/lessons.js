@@ -2,6 +2,8 @@
 const { LESSON } = require("./shared.js");
 module.exports = [
     { name: "Casual speech lesson", covers: ["screenCasual"], open: "if(CASUAL[S.lang]&&CASUAL[S.lang].length)openCasual(0)" },
+    { name: "Chinese from zero: lesson", covers: ["screenBasics"], langs: ["zh"], open: "openBasics(0)" },
+    { name: "Chinese from zero: quiz", covers: [], langs: ["zh"], open: "openBasics(0);startBasicsQuiz(view)" },
     { name: "Theme page", covers: ["screenTheme"], open: "openTheme(0)" },
     { name: "Grammar point", covers: ["screenGram"], open: "openGram(0)" },
     { name: "Lesson: new word", covers: ["screenLesson"], open: LESSON(0, 0) },

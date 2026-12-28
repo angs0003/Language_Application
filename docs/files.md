@@ -71,6 +71,7 @@ names defined in earlier files (inside functions, any file's names can be used).
 | `tests/no-emoji.test.js` | Design rule 4: no emoji in `js/*.js` and index.html outside comments (only the safety net `deEmoji()` in js/ui.js is allowed); checks `plural()`. |
 | `tests/exercise-options.test.js` | Answer options: wrong options never share a meaning with the right one (`mkQ`), Japanese Listen options with the same kana are rejected, Japanese words are spoken from kana (`sayWord`, `sayText`), typing accepts z/j for dz/dj (`normRomaji`). See docs/features/answer-options.md. |
 | `tests/romaji-match.test.js` | `tools/romaji-match.js` (`romajiMatches`): 15 checks for づ, ぢ, を and は spellings and for real mismatches. |
+| `tests/basics.test.js` | Chinese from zero: row, list, lesson order, quiz options, missed words come back, older content, sync to a second device. |
 | `tests/casual.test.js` | Casual speech: row hidden when empty, list, lesson, quiz paths, done mark, sync to a second device, design checks. |
 | `tests/casual-text.test.js` | Casual speech with the real content: no “to to”, no “/” in an answer option, the “Casual (to …)” label, and the two validator rules (runs tools/validate-content.js on a temporary copy). |
 | `tests/punctuation-wrap.test.js` | Punctuation groups of `glossHTML`: grouping, token order, speaker name and colon as direct children of `.gl`. |

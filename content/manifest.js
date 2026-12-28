@@ -15,6 +15,7 @@ window.LS_CONTENT_PARTS = [
  "ja-part-12",
  "ja-part-13",
  "ja-part-14",
+ "basics",
  "meta",
  "kanji",
  "kana-tv-accent"

@@ -451,3 +451,80 @@ function startSounds(){
   const qs=shuffle(ws).slice(0,10).map(w=>mkSoundQ(l,w));
   view={s:"review",qs,i:0,finished:false,sounds:true};render();window.scrollTo(0,0);readQuestion();
 }
+
+/* ---------- Chinese from zero (Learn tab) ----------
+   BASICS[l] = first lessons (content/parts/basics.js): sounds, one grammar pattern, 2 or 3 words, then a quiz. Progress: S[l].basics = {done:{lessonIndex:timestamp}, miss:{word:timestamp}}.
+   A word answered wrongly is in miss until it is answered correctly. The next quiz starts with these words. Lesson audio is slow, quiz audio has the normal speed. See docs/features/basics.md. */
+const BASICS_SLOW=0.6;
+function basicsList(l){return (typeof BASICS!=="undefined"&&BASICS&&Array.isArray(BASICS[l]))?BASICS[l]:[];}
+function basicsState(l){const s=S[l];if(!s.basics||typeof s.basics!=="object")s.basics={};for(const k of ["done","miss"])if(!s.basics[k]||typeof s.basics[k]!=="object")s.basics[k]={};return s.basics;}
+function basicsNext(l){const o=basicsState(l).done;return basicsList(l).findIndex((c,i)=>!o[i]);}
+function basicsCount(l){const o=basicsState(l).done;return basicsList(l).filter((c,i)=>o[i]).length;}
+function basicsRow(l){
+  const list=basicsList(l);if(!list.length)return "";
+  const k=basicsNext(l),n=basicsCount(l);
+  return uiCard(uiRow(uiTileIcon("speaker"),"Chinese from zero",k<0?`${n} of ${plural(list.length,"lesson")} done`:`Lesson ${k+1} of ${list.length}: ${esc(list[k].t)}. Sounds, one grammar pattern, ${plural(list[k].w.length,"word")}.`,()=>openSub("basics")),"list");
+}
+function openBasics(i){view={s:"basics",i,mode:"read"};render();window.scrollTo(0,0);}
+function homeBasics(l,r){
+  const list=basicsList(l),o=basicsState(l).done,miss=Object.keys(basicsState(l).miss).length;
+  r.main=uiCard(`<p style="margin:0">${basicsCount(l)} of ${list.length} done. Each lesson has 4 sounds, one grammar pattern and 2 or 3 words, then a short quiz.${miss?` The next quiz starts with ${miss===1?"the word":"words"} you missed.`:""}</p>`)
+    +uiCard(list.map((c,i)=>uiRow(uiTileChar([...c.s[0][0]][0]),`${i+1}. ${esc(c.t)}`,`${esc(c.g.t)} · ${plural(c.w.length,"word")}`,()=>openBasics(i),o[i]?STATUS.ok:STATUS.todo)).join(""),"list");
+}
+function basicsItem(l,x,tones){
+  const sy=tones?pySyllables(x[1]):null;
+  return `<div class="line"><div class="sent"><div class="sbody"><p class="cjk2" lang="${L[l].hl}" style="margin:0;font-size:28px">${esc(x[0])}</p><p style="margin:0"><strong>${esc(x[1])}</strong> · ${esc(x[2])}</p>${sy?`<p class="small muted" style="margin:0;color:var(--acc)">${toneSVG(sy)}</p><p class="small muted" style="margin:0">${esc(sy.map(s=>TONE_WORDS[s.t]).join(", then "))}</p>`:""}</div><button class="play" aria-label="Play audio of ${esc(x[0])}" title="Play audio" data-a="${A(()=>sayAt(x[0],l,BASICS_SLOW))}">${PLAY}</button></div></div>`;
+}
+function basicsWordQ(l,x,pool,listen){
+  const others=[];for(const y of shuffle(pool))if(others.length<3&&y[0]!==x[0]&&y[2]!==x[2]&&!others.some(z=>z[0]===y[0]||z[2]===y[2]))others.push(y);
+  const why=`${x[0]} (${x[1]}) means “${x[2]}”.`,all=[x,...others];
+  const q=listen?mkGramQ({question:"Listen. What does it mean?",options:all.map(y=>y[2]),answer:0,why},l,true)
+    :mkGramQ({question:`Which one means “${x[2]}”?`,options:all.map(y=>({text:y[0],reading:y[1]})),answer:0,why},l,false);
+  if(listen)q.audio=x[0];q.sound=true;q.bw=x[0];return q;
+}
+/* Quiz: up to 3 earlier words (missed words first), 2 tone questions, then each new word 2 times (heard, then read). */
+function basicsQuiz(l,i){
+  const list=basicsList(l),c=list[i],miss=basicsState(l).miss,own=c.w.map(x=>x[0]);
+  const met=list.slice(0,i+1).flatMap(d=>d.w),pool=met.concat(list.slice(0,i+1).flatMap(d=>d.s));
+  const bad=list.flatMap(d=>d.w).filter(x=>miss[x[0]]),rest=shuffle(met.filter(x=>!own.includes(x[0])&&!miss[x[0]]));
+  const back=bad.concat(rest).slice(0,3).map((x,k)=>basicsWordQ(l,x,pool,k%2===0));
+  const tones=shuffle(c.s).slice(0,2).map(x=>mkSoundQ(l,{w:x[0],r:x[1],m:x[2]}));
+  return back.concat(tones,c.w.map(x=>basicsWordQ(l,x,pool,true)),shuffle(c.w).map(x=>basicsWordQ(l,x,pool,false)));
+}
+function basicsRead(){const v=view,q=v.items&&v.items[v.k];if(q&&!q.answered&&q.audio&&S.settings.autoRead!==false&&"speechSynthesis" in window)sayText(q.audio,S.lang);}
+function basicsMove(d){const v=view;v.k+=d;render();window.scrollTo(0,0);basicsRead();}
+/* Saves the result of an answered question. The miss list changes only when a word was asked. */
+function basicsScore(l,q){if(!q.bw)return;const m=basicsState(l).miss;if(q.correct){if(!q.missed)delete m[q.bw];}else m[q.bw]=Date.now();save();}
+function startBasicsQuiz(v){const l=S.lang;v.items=basicsQuiz(l,v.i);v.k=0;v.mode="quiz";render();window.scrollTo(0,0);basicsRead();}
+function screenBasics(){
+  const v=view,l=S.lang,list=basicsList(l),c=list[v.i],toList=()=>openSub("basics");
+  const r={row:"title",title:c?c.t:"Chinese from zero",prog:"",back:{label:"Back",fn:toList},main:""};
+  if(!c){r.main=uiCard(`<p style="margin:0">This lesson is not available.</p>`);r.next=null;return r;}
+  if(v.mode==="quiz"){
+    const n=v.items.length;
+    if(v.k>=n){
+      const bad=[...new Set(v.items.filter(q=>q.bw&&!q.correct).map(q=>q.bw))],words=list.flatMap(d=>d.w).filter(x=>bad.includes(x[0]));
+      r.prog=`<div class="ptext">Quiz finished</div>${uiBar(100)}`;r.back={label:"Back",dis:true};
+      r.main=uiCard(`<h2>Quiz finished</h2><p>Correct: ${v.items.filter(q=>q.correct).length} of ${n}.</p><p class="muted" style="margin:0">This lesson is marked as done.</p>`,"tint")
+        +(words.length?uiCard(`<h2>Words you missed</h2><p class="muted" style="margin:0">The next quiz starts with these words.</p>`+words.map(x=>basicsItem(l,x)).join("")):"");
+      r.next={label:"Back to the list",fn:toList};return r;}
+    const q=v.items[v.k];v.q=q;r.exit=true;
+    r.prog=`<div class="ptext">Question ${v.k+1} of ${n}</div>${uiBar(v.k/n*100)}`;
+    r.main=uiCard(qHTML(q,{noAI:true}));
+    r.back={label:"Back",fn:()=>{if(v.k>0)basicsMove(-1);else{v.mode="read";render();window.scrollTo(0,0);}}};
+    r.next=!q.answered?{label:"Check answer",fn:()=>{checkQ(q);render();},dis:!canCheck(q)}
+      :{label:"Continue",fn:()=>{if(!q.scored){q.scored=true;q.missed=v.items.slice(0,v.k).some(x=>x.bw===q.bw&&!x.correct);basicsScore(l,q);}if(v.k>=n-1){basicsState(l).done[v.i]=Date.now();save();}basicsMove(1);}};
+    return r;
+  }
+  r.prog=`<div class="psub">${basicsState(l).done[v.i]?"Done":"Not done"} · lesson ${v.i+1} of ${list.length}</div>`;
+  r.main=uiCard(`${uiLabel("1. SOUNDS")}<p>${esc(c.e)}</p><p class="small muted" style="margin:0">Press play, then say the word aloud. The audio in this lesson is slow. The quiz uses the normal speed.</p>`+c.s.map(x=>basicsItem(l,x,true)).join(""))
+    +uiCard(`${uiLabel("2. GRAMMAR")}<h2>${esc(c.g.t)}</h2><p>${esc(c.g.e)}</p>`+(c.g._p||(c.g._p=c.g.l.map(parseLine))).map(s=>basicsLine(l,s)).join(""))
+    +uiCard(`${uiLabel("3. WORDS")}`+c.w.map(x=>basicsItem(l,x)).join(""));
+  r.next={label:"Start the quiz",fn:()=>startBasicsQuiz(v)};
+  return r;
+}
+/* A sentence with pinyin and word meanings always shown (a learner at zero cannot read the characters), so its words are not buttons. */
+function basicsLine(l,s){
+  const py=s.tokens.map(t=>t[1]).filter(Boolean).join(" ");
+  return `<div class="line"><div class="sent"><div class="sbody"><p class="cjk2" lang="${L[l].hl}" style="margin:0;font-size:24px">${esc(sentText(s))}</p><p style="margin:0"><strong>${esc(py)}</strong></p><p class="small muted" style="margin:0">${esc(s.tokens.filter(t=>t[1]).map(t=>t[2]).join(" + "))}</p><p class="eng">${esc(s.english)}</p></div><button class="play" aria-label="Play audio" title="Play audio" data-a="${A(()=>sayAt(sentText(s),l,BASICS_SLOW))}">${PLAY}</button></div></div>`;
+}

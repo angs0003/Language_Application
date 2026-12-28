@@ -40,7 +40,7 @@ function deEmoji(html){
 const TABS=[["learn","path","Learn"],["practise","practise","Practise"],["listen","listen","Listen"],["travel","travel","Travel"]];
 const OLD_TAB={path:"learn",stories:"learn",trip:"travel",pod:"listen",watch:"listen",kanji:"practise",grammar:"practise",review:"practise",talk:"listen"};
 function curTab(){let t=S.tab||"learn";if(OLD_TAB[t])t=OLD_TAB[t];if(!TABS.some(x=>x[0]===t))t="learn";return t;}
-function secOf(){const m={home:curTab(),lesson:"learn",place:"learn",test:"learn",story:"learn",theme:"learn",gram:"practise",review:"practise",cards:"practise",vocab:"practise",kanji:"practise",klearn:"practise",kana:"practise",pod:"listen",player:"listen",video:"listen",trip:"travel",casual:"practise",settings:"learn",talk:"listen",eps:"listen",epcap:"listen",eplist:"listen"};if(view.s==="lib")return LIB_SEC[view.sec]||curTab();return m[view.s]||"learn";}
+function secOf(){const m={home:curTab(),lesson:"learn",place:"learn",test:"learn",story:"learn",theme:"learn",gram:"practise",review:"practise",cards:"practise",vocab:"practise",kanji:"practise",klearn:"practise",kana:"practise",pod:"listen",player:"listen",video:"listen",trip:"travel",casual:"practise",basics:"learn",settings:"learn",talk:"listen",eps:"listen",epcap:"listen",eplist:"listen"};if(view.s==="lib")return LIB_SEC[view.sec]||curTab();return m[view.s]||"learn";}
 function setTab(k){S.tab=k;libSec=null;save();view={s:"home"};render();window.scrollTo(0,0);}
 function uiCard(inner,cls=""){return `<div class="card ${cls}">${inner}</div>`;}
 function uiLabel(t){return `<span class="lbl">${esc(t)}</span>`;}
@@ -51,13 +51,13 @@ function uiTileIcon(n){return `<span class="ti">${ico(n,24)}</span>`;}
 function uiTileChar(c,big){return `<span class="tc${big?" big":""}" lang="${L[S.lang].hl}" aria-hidden="true">${esc(c)}</span>`;}
 function uiBar(p){return `<div class="bar"><i style="width:${Math.max(0,Math.min(100,Math.round(p)))}%"></i></div>`;}
 /* ---------- Tab home screens ---------- */
-const LIB_SEC={themes:"learn",kanji:"practise",kana:"practise",grammar:"practise",watchadd:"listen",real:"travel",casual:"practise"};
+const LIB_SEC={themes:"learn",kanji:"practise",kana:"practise",grammar:"practise",watchadd:"listen",real:"travel",casual:"practise",basics:"learn"};
 function openSub(k){libSec=k;view={s:"lib",sec:k};render();window.scrollTo(0,0);}
 function screenLib(){
   const l=S.lang,k=view.sec;
-  const titles={themes:"All themes",kanji:"Kanji",kana:"Kana",grammar:"Grammar guide",watchadd:"Your videos",real:"Phrases to review",casual:"Casual speech"};
+  const titles={themes:"All themes",kanji:"Kanji",kana:"Kana",grammar:"Grammar guide",watchadd:"Your videos",real:"Phrases to review",casual:"Casual speech",basics:"Chinese from zero"};
   const r={row:"title",title:titles[k]||"",prog:"",back:{label:"Back",fn:()=>{libSec=null;view={s:"home"};render();window.scrollTo(0,0);}},main:""};
-  const fns={themes:homePath,kanji:(l,r)=>homeKanji(l,r,"kanji"),kana:(l,r)=>homeKanji(l,r,"kana"),grammar:homeGrammar,watchadd:homeWatch,real:homeReal,casual:homeCasual};
+  const fns={themes:homePath,kanji:(l,r)=>homeKanji(l,r,"kanji"),kana:(l,r)=>homeKanji(l,r,"kana"),grammar:homeGrammar,watchadd:homeWatch,real:homeReal,casual:homeCasual,basics:homeBasics};
   (fns[k]||homePath)(l,r);r.main=genCard()+r.main;r.next=null;
   return r;
 }
@@ -87,7 +87,7 @@ function stepPreview(l,x){
   return `<ul class="prevlist" aria-label="Lesson preview">${ws.map(row).join("")}${ss.map(sentRow).join("")}</ul>${(t.words||[]).length>ws.length?`<p class="small muted" style="margin:0">and ${(t.words||[]).length-ws.length} more words in this lesson</p>`:""}`;
 }
 function homeLearn(l,r){
-  const st=S[l];let h="";
+  const st=S[l],first=basicsRow(l),firstTop=first&&basicsNext(l)>=0;let h=firstTop?first:"";
   if(!st.placed){
     h+=uiCard(`${uiLabel("START HERE")}<h2>Placement quiz</h2><p>The quiz finds your starting point in ${L[l].name}. It asks about words and sentences, one question at a time: about 12 questions, at most 14. There is no timer, and you can press “Finish now” at any time. Choose “I do not know” instead of guessing.</p>${uiBtn("Start placement quiz",startPlacement)}<button class="btn link" data-a="${A(()=>{st.placed=true;save();render();})}">Skip and start at Theme 1</button>`,"hero");
     r.main=h;return;
@@ -110,6 +110,7 @@ function homeLearn(l,r){
     rows.push(uiRow(uiTileIcon("listen"),`Next podcast: Episode ${podIdx+1}: ${esc(t.title)}`,"The new words, the story and 2 questions, like a radio show.",()=>openPod(podIdx)));}
   if(due&&(due.k==="review"||due.k==="cards")){const di=stepInfo(l,due);rows.push(uiRow(uiTileIcon("review"),esc(di.title),esc(di.desc),di.start));}
   if(rows.length)path+=uiCard(rows.join(""),"list");
+  if(first&&!firstTop)path+=first;
   h+=`<div class="path">${path}</div><button class="btn link" data-a="${A(()=>openSub("themes"))}">All themes in this level</button>`;
   r.main=h;
 }
@@ -231,7 +232,7 @@ function render(){if(typeof closeCallout==="function")closeCallout();
   document.body.dataset.lang=S.lang;document.body.dataset.sec=secOf();
   if(window.lsColours)window.lsColours(S.settings.colours);/* absent with an older copy of index.html */
   let r;const v=view.s;
-  const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings,eps:screenEpSession,epcap:screenEpCapture,eplist:screenEpList};
+  const map={place:screenPlace,lesson:screenLesson,review:screenReview,test:screenTest,theme:screenTheme,gram:screenGram,story:screenStory,talk:screenTalk,trip:screenTrip,casual:screenCasual,basics:screenBasics,lib:screenLib,pod:screenPod,cards:screenCards,player:screenPlayer,vocab:screenVocab,video:screenVideo,kana:screenKana,kanji:screenKanjiCard,klearn:screenKanjiLearn,settings:screenSettings,eps:screenEpSession,epcap:screenEpCapture,eplist:screenEpList};
   if(v==="today"&&tdAvailable()){try{r=screenToday();}catch(e){tdFail(e);return;}}
   else r=(map[v]||screenHome)();
   const hd=document.getElementById("hd");

@@ -21,12 +21,13 @@
     add("meta:levels", "*", "meta", 1, G.LEVELS);
     add("meta:vids", "*", "meta", 2, G.VIDS);
     add("meta:casual", "*", "meta", 6, G.CASUAL || { ja: [], zh: [] });
+    add("meta:basics", "*", "meta", 8, G.BASICS || { ja: [], zh: [] });
     add("meta:accent", "ja", "meta", 7, G.ACCENT_JA || {});
     add("meta:version", "*", "meta", 3, { version: version || "local" });
     return rows;
   }
   function buildContent(rows) {
-    const G = { KANJI_JA: [], KANA: null, TVREC: null, ZH: [], JA: [], GR: { zh: [], ja: [] }, STORY_ZH: [], STORY_JA: [], TRIP_ZH: [], TRIP_JA: [], PARTS: null, LEVELS: null, VIDS: null, CASUAL: null, ACCENT_JA: {}, version: null };
+    const G = { KANJI_JA: [], KANA: null, TVREC: null, ZH: [], JA: [], GR: { zh: [], ja: [] }, STORY_ZH: [], STORY_JA: [], TRIP_ZH: [], TRIP_JA: [], PARTS: null, LEVELS: null, VIDS: null, CASUAL: null, BASICS: null, ACCENT_JA: {}, version: null };
     const sorted = rows.slice().sort((a, b) => a.ord - b.ord);
     for (const r of sorted) {
       if (r.kind === "theme") G[TH[r.lang]].push(r.data);
@@ -40,6 +41,7 @@
       else if (r.key === "meta:levels") G.LEVELS = r.data;
       else if (r.key === "meta:vids") G.VIDS = r.data;
       else if (r.key === "meta:casual") G.CASUAL = r.data;
+      else if (r.key === "meta:basics") G.BASICS = r.data;
       else if (r.key === "meta:accent") G.ACCENT_JA = r.data;
       else if (r.key === "meta:version") G.version = r.data.version;
     }

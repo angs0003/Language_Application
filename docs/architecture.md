@@ -21,7 +21,7 @@ Moved from CLAUDE.md section 5 (features are in docs/features/).
 
 ### Database tables (supabase.sql)
 - `content(key, lang, kind, ord, level, part, data)`: kinds `theme`, `chapter`, `grammar`, `trip`, `meta`
-  (`meta:parts`, `meta:levels`, `meta:vids`, `meta:casual`, `meta:version`). Readable by signed-in users; written only by the upload tool.
+  (`meta:parts`, `meta:levels`, `meta:vids`, `meta:casual`, `meta:basics`, `meta:version`). Readable by signed-in users; written only by the upload tool.
 - `word_progress(user_id, lang, word, box, due, saved, reading, meaning, sentence, source, saved_box, saved_due, saved_at, lapses, saved_lapses, updated_at)`.
 - `activity(user_id, lang, kind, key, done_at)`: kinds `chapter`, `trip`, `trip_open`, `podcast`, `grammar`.
 - `user_settings(user_id, data, updated_at)`: settings plus per-language details (placed, gi, lc, lst, hist, lastLesson, videos, phr, today).
